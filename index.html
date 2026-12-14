@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math Whiz – say the answer!</title>
+<style>
+  :root {
+    --bg1: #dbeafe; --bg2: #fce7f3;
+    --ink: #1e293b; --muted: #64748b;
+    --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --blue: #3b82f6;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: ui-rounded, "Nunito", "Trebuchet MS", system-ui, sans-serif;
+    color: var(--ink);
+    background: linear-gradient(135deg, var(--bg1), var(--bg2)) fixed;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  main { width: 100%; max-width: 560px; }
+  [hidden] { display: none !important; }
+
+  .card {
+    background: var(--card); border-radius: 28px; padding: 28px 24px;
+    box-shadow: 0 10px 30px rgba(30, 41, 59, .12);
+  }
+  h1 { margin: 0 0 4px; font-size: 2.2rem; text-align: center; }
+  .sub { margin: 0 0 20px; text-align: center; color: var(--muted); }
+
+  /* ---------- setup ---------- */
+  fieldset { border: 0; margin: 0 0 18px; padding: 0; }
+  legend { font-weight: 800; margin-bottom: 8px; padding: 0; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg label { flex: 1 1 0; min-width: 110px; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg span {
+    display: block; text-align: center; padding: 12px 8px; border-radius: 16px;
+    background: #f1f5f9; border: 3px solid transparent; font-weight: 700; cursor: pointer;
+    transition: transform .1s;
+  }
+  .seg span small { display: block; font-weight: 500; color: var(--muted); font-size: .8rem; }
+  .seg input:checked + span { background: #dbeafe; border-color: var(--blue); }
+  .seg input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .seg span:active { transform: scale(.97); }
+  .timerow { display: flex; align-items: center; gap: 14px; }
+  .timerow input[type=range] { flex: 1; height: 32px; accent-color: var(--blue); }
+  .timerow output { min-width: 5.5em; text-align: right; font-weight: 800; }
+
+  button.big {
+    width: 100%; border: 0; border-radius: 20px; padding: 16px; cursor: pointer;
+    font: inherit; font-size: 1.4rem; font-weight: 800; color: #fff; background: var(--blue);
+    box-shadow: 0 6px 0 #1d4ed8; transition: transform .08s, box-shadow .08s;
+  }
+  button.big:active { transform: translateY(4px); box-shadow: 0 2px 0 #1d4ed8; }
+  .note { margin: 14px 0 0; font-size: .9rem; color: var(--muted); text-align: center; }
+  .note.warn { color: #b45309; }
+
+  /* ---------- game ---------- */
+  .topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .pill { background: rgba(255,255,255,.85); border-radius: 999px; padding: 6px 14px; font-weight: 800; }
+  .topbar .spacer { flex: 1; }
+  .linkbtn {
+    border: 0; background: rgba(255,255,255,.85); border-radius: 999px; padding: 6px 14px;
+    font: inherit; font-weight: 800; cursor: pointer; color: var(--ink);
+  }
+  .game-card { text-align: center; }
+  #problem {
+    font-size: clamp(2rem, 9.5vw, 4.5rem); font-weight: 900; line-height: 1.2; white-space: nowrap;
+    font-variant-numeric: tabular-nums; letter-spacing: .02em; margin: 4px 0 8px;
+  }
+  #problem .ans { color: var(--green); }
+  #problem.wrong .ans { color: var(--red); }
+
+  .ring { position: relative; width: 160px; height: 160px; margin: 0 auto 8px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .track { fill: none; stroke: #e2e8f0; stroke-width: 12; }
+  .ring .bar { fill: none; stroke: var(--green); stroke-width: 12; stroke-linecap: round; }
+  .ring .secs {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 2.8rem; font-weight: 900; font-variant-numeric: tabular-nums;
+  }
+
+  .mic { min-height: 4.2em; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .mic .status { font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .mic .dot {
+    width: 14px; height: 14px; border-radius: 50%; background: var(--red);
+    animation: pulse 1.2s infinite;
+  }
+  .mic.off .dot { background: #94a3b8; animation: none; }
+  .mic .heard { color: var(--muted); min-height: 1.4em; font-style: italic; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,.6); } 100% { box-shadow: 0 0 0 14px rgba(239,68,68,0); } }
+
+  .typed { display: flex; justify-content: center; gap: 8px; margin-top: 10px; align-items: center; }
+  .typed label { color: var(--muted); font-size: .9rem; }
+  .typed input {
+    width: 6em; font: inherit; font-size: 1.1rem; padding: 8px 10px; text-align: center;
+    border: 2px solid #cbd5e1; border-radius: 12px;
+  }
+  .typed button {
+    font: inherit; font-weight: 800; border: 0; border-radius: 12px; padding: 9px 14px;
+    background: #e2e8f0; cursor: pointer;
+  }
+
+  .feedback { border-radius: 20px; padding: 16px; margin-top: 6px; animation: pop .25s ease-out; }
+  .feedback.ok { background: #dcfce7; }
+  .feedback.bad { background: #fee2e2; }
+  .feedback .title { font-size: 1.7rem; font-weight: 900; }
+  .feedback .detail { font-size: 1.2rem; margin: 4px 0 12px; }
+  .feedback button.big { max-width: 260px; }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .feedback, .mic .dot { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- ===== Settings ===== -->
+  <section id="setup" class="card">
+    <h1>🎤 Math Whiz</h1>
+    <p class="sub">Say the answer out loud!</p>
+
+    <fieldset>
+      <legend>What do you want to practice?</legend>
+      <div class="seg" id="opSeg">
+        <label><input type="radio" name="op" value="add"><span>➕ Addition</span></label>
+        <label><input type="radio" name="op" value="sub"><span>➖ Subtraction</span></label>
+        <label><input type="radio" name="op" value="mixed"><span>➕➖ Both</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>How hard?</legend>
+      <div class="seg" id="levelSeg">
+        <label><input type="radio" name="level" value="1"><span>⭐ Easy<small>up to 10</small></span></label>
+        <label><input type="radio" name="level" value="2"><span>⭐⭐ Medium<small>up to 20</small></span></label>
+        <label><input type="radio" name="level" value="3"><span>⭐⭐⭐ Hard<small>up to 50</small></span></label>
+        <label><input type="radio" name="level" value="4"><span>🚀 Expert<small>up to 100</small></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Time for each question</legend>
+      <div class="timerow">
+        <input type="range" id="time" min="5" max="60" step="5" value="15" aria-label="Seconds per question">
+        <output id="timeOut" for="time">15 seconds</output>
+      </div>
+    </fieldset>
+
+    <button class="big" id="start">Start!</button>
+    <p class="note" id="supportNote"></p>
+  </section>
+
+  <!-- ===== Game ===== -->
+  <section id="game" hidden>
+    <div class="topbar">
+      <span class="pill" title="Correct answers">⭐ <span id="score">0</span></span>
+      <span class="pill" title="Correct in a row">🔥 <span id="streak">0</span></span>
+      <span class="spacer"></span>
+      <button class="linkbtn" id="back">⚙️ Settings</button>
+    </div>
+
+    <div class="card game-card">
+      <div id="problem" aria-live="polite">–</div>
+
+      <div class="ring" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <circle class="track" cx="60" cy="60" r="52"></circle>
+          <circle class="bar" id="bar" cx="60" cy="60" r="52"></circle>
+        </svg>
+        <div class="secs" id="secs">15</div>
+      </div>
+
+      <div id="askArea">
+        <div class="mic" id="mic">
+          <div class="status"><span class="dot"></span><span id="micText">Starting microphone…</span></div>
+          <div class="heard" id="heard"></div>
+        </div>
+        <form class="typed" id="typedForm" autocomplete="off">
+          <label for="typedIn">or type:</label>
+          <input id="typedIn" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4">
+          <button type="submit">OK</button>
+        </form>
+      </div>
+
+      <div class="feedback" id="feedback" hidden role="status" aria-live="assertive">
+        <div class="title" id="fbTitle"></div>
+        <div class="detail" id="fbDetail"></div>
+        <button class="big" id="next">Next ➜</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+'use strict';
+
+/* ======================= helpers & settings ======================= */
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const LEVEL_MAX = { 1: 10, 2: 20, 3: 50, 4: 100 };
+const STORE_KEY = 'mathwhiz.settings';
+
+const settings = { op: 'add', level: '1', time: 15 };
+try { Object.assign(settings, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) {}
+
+function applySettingsToForm() {
+  document.querySelector(`input[name=op][value="${settings.op}"]`).checked = true;
+  document.querySelector(`input[name=level][value="${settings.level}"]`).checked = true;
+  $('time').value = settings.time;
+  $('timeOut').textContent = settings.time + ' seconds';
+}
+function readSettingsFromForm() {
+  settings.op = document.querySelector('input[name=op]:checked').value;
+  settings.level = document.querySelector('input[name=level]:checked').value;
+  settings.time = parseInt($('time').value, 10);
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) {}
+}
+$('time').addEventListener('input', () => { $('timeOut').textContent = $('time').value + ' seconds'; });
+
+/* ======================= problem generator ======================= */
+let current = null;
+
+function makeProblem() {
+  const max = LEVEL_MAX[settings.level];
+  const lo = max >= 100 ? 10 : max >= 50 ? 5 : 1;   // smallest operand
+  let p, tries = 0;
+  do {
+    const op = settings.op === 'mixed' ? (Math.random() < 0.5 ? 'add' : 'sub') : settings.op;
+    let a, b, ans;
+    if (op === 'add') { a = rnd(lo, max - lo); b = rnd(lo, max - a); ans = a + b; }
+    else              { a = rnd(lo + 1, max);  b = rnd(lo, a - 1);   ans = a - b; }
+    p = { a, b, ans, sym: op === 'add' ? '+' : '−' };
+  } while (current && p.a === current.a && p.b === current.b && p.sym === current.sym && ++tries < 10);
+  return p;
+}
+
+/* ======================= spoken-number parsing ======================= */
+const ONES = {
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+  seventeen: 17, eighteen: 18, nineteen: 19,
+  won: 1, ate: 8, fore: 4                      // common mis-hearings
+};
+const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const LONE_HOMOPHONES = { to: 2, too: 2, for: 4 }; // only trusted when it is the only word
+
+/** Returns every number found in a transcript, in order spoken ("twenty three" -> 23, "7" -> 7). */
+function parseSpoken(text) {
+  const tokens = (text || '').toLowerCase().match(/\d+|[a-z]+/g) || [];
+  if (tokens.length === 1 && tokens[0] in LONE_HOMOPHONES) return [LONE_HOMOPHONES[tokens[0]]];
+
+  const out = [];
+  let cur = 0, last = null;                    // last: null | 'ones' | 'tens' | 'hundred'
+  const flush = () => { if (last !== null) out.push(cur); cur = 0; last = null; };
+
+  for (const t of tokens) {
+    if (/^\d+$/.test(t)) { flush(); out.push(parseInt(t, 10)); }
+    else if (t === 'and' && last !== null) { /* "one hundred and five" */ }
+    else if (t in ONES) {
+      const v = ONES[t];
+      if ((last === 'tens' && v > 0 && v < 10) || last === 'hundred') { cur += v; last = 'ones'; }
+      else { flush(); cur = v; last = 'ones'; }
+    }
+    else if (t in TENS) {
+      if (last === 'hundred') { cur += TENS[t]; last = 'tens'; }
+      else { flush(); cur = TENS[t]; last = 'tens'; }
+    }
+    else if (t === 'hundred') {
+      if (last === 'ones' && cur > 0 && cur < 10) { cur *= 100; last = 'hundred'; }
+      else { flush(); cur = 100; last = 'hundred'; }
+    }
+    else flush();
+  }
+  flush();
+  return out;
+}
+const lastNumber = text => { const n = parseSpoken(text); return n.length ? n[n.length - 1] : null; };
+
+/* ======================= sound effects ======================= */
+let audioCtx = null;
+function tone(freq, start, dur, type = 'sine', vol = 0.15) {
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime + start;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(t0); o.stop(t0 + dur);
+}
+const soundOk  = () => { tone(660, 0, .15); tone(880, .12, .25); };
+const soundBad = () => { tone(220, 0, .35, 'sawtooth', .1); };
+
+/* ======================= microphone / speech recognition ======================= */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, wantListen = false, micBlocked = false, listenToken = 0;
+
+function setMic(text, off = false) {
+  $('micText').textContent = text;
+  $('mic').classList.toggle('off', off);
+}
+
+function startListening() {
+  if (!SR || micBlocked) {
+    setMic(micBlocked ? 'Microphone not available – type your answer' : 'Speech not supported here – type your answer', true);
+    return;
+  }
+  wantListen = true;
+  const token = ++listenToken;
+  const r = new SR();
+  rec = r;
+  r.lang = 'en-US';
+  r.continuous = false;
+  r.interimResults = true;
+  r.maxAlternatives = 3;
+
+  r.onstart = () => { if (token === listenToken) setMic('Listening… say your answer!'); };
+
+  r.onresult = ev => {
+    if (token !== listenToken || state !== 'asking') return;
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const res = ev.results[i];
+      const alts = Array.from(res, a => a.transcript);
+      $('heard').textContent = '“' + alts[0].trim() + '”';
+      if (!res.isFinal) continue;
+      // Judge only finished phrases. Any alternative matching counts as right
+      // (kids' voices are often mis-heard), otherwise judge by the best guess.
+      if (alts.some(t => lastNumber(t) === current.ans)) { finish('correct', current.ans); return; }
+      const said = lastNumber(alts[0]);
+      if (said !== null) { finish('wrong', said); return; }
+      $('heard').textContent = '“' + alts[0].trim() + '” – I need a number, try again!';
+    }
+  };
+
+  r.onerror = e => {
+    if (token !== listenToken) return;
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      micBlocked = true; wantListen = false;
+      setMic('Microphone is blocked – allow it in the browser, or type your answer', true);
+    } else if (e.error === 'audio-capture') {
+      micBlocked = true; wantListen = false;
+      setMic('No microphone found – type your answer', true);
+    } else if (e.error === 'network') {
+      micBlocked = true; wantListen = false;
+      setMic('Speech service unreachable – type your answer', true);
+    }
+    // 'no-speech' / 'aborted': just restart in onend
+  };
+
+  r.onend = () => {
+    if (token !== listenToken || !wantListen || state !== 'asking') return;
+    setTimeout(() => { if (token === listenToken && wantListen && state === 'asking') startListening(); }, 200);
+  };
+
+  try { r.start(); } catch (e) { /* already started */ }
+}
+
+function stopListening() {
+  wantListen = false;
+  listenToken++;                       // invalidate handlers of the old recogniser
+  if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
+}
+
+/** Ask for mic permission up-front (inside the Start click) so the question timer isn't running during the prompt. */
+async function primeMicrophone() {
+  micBlocked = false;
+  if (!SR) return;
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      s.getTracks().forEach(t => t.stop());
+    } catch (e) { micBlocked = true; }
+  }
+}
+
+/* ======================= countdown ======================= */
+const CIRC = 2 * Math.PI * 52;
+const bar = $('bar');
+bar.style.strokeDasharray = CIRC;
+let rafId = 0, deadline = 0, totalMs = 0;
+
+function drawRing(frac, secsLeft) {
+  bar.style.strokeDashoffset = CIRC * (1 - frac);
+  bar.style.stroke = frac > 0.5 ? 'var(--green)' : frac > 0.25 ? 'var(--amber)' : 'var(--red)';
+  $('secs').textContent = secsLeft;
+}
+function startTimer() {
+  totalMs = settings.time * 1000;
+  deadline = performance.now() + totalMs;
+  const tick = () => {
+    const left = Math.max(0, deadline - performance.now());
+    drawRing(left / totalMs, Math.ceil(left / 1000));
+    if (left <= 0) { finish('timeout'); return; }
+    rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+}
+function stopTimer() { cancelAnimationFrame(rafId); }
+
+/* ======================= game flow ======================= */
+let state = 'idle';            // 'idle' | 'asking' | 'done'
+let score = 0, streak = 0, advanceTimer = 0;
+
+function renderStats() { $('score').textContent = score; $('streak').textContent = streak; }
+
+function nextQuestion() {
+  clearTimeout(advanceTimer);
+  current = makeProblem();
+  state = 'asking';
+  $('problem').className = '';
+  $('problem').textContent = `${current.a} ${current.sym} ${current.b} = ?`;
+  $('feedback').hidden = true;
+  $('askArea').hidden = false;
+  $('heard').textContent = '';
+  $('typedIn').value = '';
+  setMic('Starting microphone…');
+  drawRing(1, settings.time);
+  startTimer();
+  startListening();
+}
+
+function finish(result, said) {
+  if (state !== 'asking') return;
+  state = 'done';
+  stopTimer();
+  stopListening();
+
+  const ok = result === 'correct';
+  const p = $('problem');
+  p.innerHTML = `${current.a} ${current.sym} ${current.b} = <span class="ans">${current.ans}</span>`;
+  p.className = ok ? '' : 'wrong';
+
+  const fb = $('feedback');
+  fb.className = 'feedback ' + (ok ? 'ok' : 'bad');
+  $('askArea').hidden = true;
+  fb.hidden = false;
+
+  if (ok) {
+    score++; streak++;
+    $('fbTitle').textContent = '🎉 Correct! Great job!';
+    $('fbDetail').textContent = '';
+    $('next').hidden = true;
+    soundOk();
+    advanceTimer = setTimeout(nextQuestion, 1400);
+  } else {
+    streak = 0;
+    $('fbTitle').textContent = result === 'timeout' ? "⏰ Time's up!" : '🤔 Not quite!';
+    $('fbDetail').textContent = (result === 'wrong' ? `You said ${said}. ` : '') +
+      `The answer is ${current.ans}.`;
+    $('next').hidden = false;
+    soundBad();
+    $('next').focus();
+  }
+  renderStats();
+}
+
+/* ======================= wiring ======================= */
+$('next').addEventListener('click', nextQuestion);
+
+$('typedForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (state !== 'asking') return;
+  const v = $('typedIn').value.trim();
+  if (!/^\d+$/.test(v)) return;
+  const n = parseInt(v, 10);
+  finish(n === current.ans ? 'correct' : 'wrong', n);
+});
+
+function showSetup() {
+  clearTimeout(advanceTimer);
+  stopTimer(); stopListening();
+  state = 'idle';
+  $('game').hidden = true;
+  $('setup').hidden = false;
+}
+$('back').addEventListener('click', showSetup);
+
+$('start').addEventListener('click', async () => {
+  readSettingsFromForm();
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) {}
+  $('start').disabled = true;
+  await primeMicrophone();
+  $('start').disabled = false;
+  score = 0; streak = 0; current = null; renderStats();
+  $('setup').hidden = true;
+  $('game').hidden = false;
+  nextQuestion();
+});
+
+// first-run notes
+(function init() {
+  applySettingsToForm();
+  const note = $('supportNote');
+  if (!SR) {
+    note.textContent = 'This browser can’t listen to speech. Use Chrome, Edge or Safari for the microphone — you can still type answers here.';
+    note.classList.add('warn');
+  } else if (location.protocol === 'file:') {
+    note.textContent = 'Tip: for the microphone to work smoothly, open this page from https:// or http://localhost.';
+  } else {
+    note.textContent = 'The browser will ask to use your microphone — please tap “Allow”.';
+  }
+})();
+</script>
+</body>
+</html>

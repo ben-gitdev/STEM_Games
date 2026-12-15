@@ -347,6 +347,15 @@ function parseSpoken(text) {
   flush();
   return out;
 }
+/** Speech recognisers often confuse -teen and -ty ("thirteen"/"thirty"), so for answers
+ *  13–19 and 30–90 (multiples of ten) either form of the number counts as correct. */
+function matchesAnswer(n, ans) {
+  if (n === null) return false;
+  if (n === ans) return true;
+  if (ans >= 13 && ans <= 19) return n === (ans - 10) * 10;     // 13 <-> 30 ... 19 <-> 90
+  if (ans >= 30 && ans <= 90 && ans % 10 === 0) return n === ans / 10 + 10;  // 30 <-> 13 ... 90 <-> 19
+  return false;
+}
 const lastNumber = text => { const n = parseSpoken(text); return n.length ? n[n.length - 1] : null; };
 
 /* ======================= sound effects ======================= */
@@ -422,11 +431,11 @@ function startListening() {
       if (res.isFinal) {
         // Any alternative matching counts as right (kids' voices are often mis-heard);
         // otherwise judge by the best guess.
-        if (alts.some(t => lastNumber(t) === current.ans)) { finish('correct', current.ans); return; }
+        if (alts.some(t => matchesAnswer(lastNumber(t), current.ans))) { finish('correct', current.ans); return; }
         const said = lastNumber(alts[0]);
         if (said !== null) { finish('wrong', said); return; }
         if (heard) $('heard').textContent = '“' + heard + '” – I need a number, try again!';
-      } else if (lastNumber(alts[0]) === current.ans) {
+      } else if (matchesAnswer(lastNumber(alts[0]), current.ans)) {
         // Phones can take a second or two to "finalise" a phrase. If the right number has been
         // heard and nothing newer arrives for a moment, accept it now instead of waiting.
         const tail = (heard.toLowerCase().match(/[a-z]+$/) || [''])[0];

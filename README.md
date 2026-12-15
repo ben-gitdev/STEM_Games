@@ -10,6 +10,9 @@ A simple game for kids to practice addition and subtraction by saying the answer
 - A countdown ring shows the time left. Say the answer into the microphone.
 - A wrong answer or running out of time shows the correct answer and a Next button.
 - After each round you get statistics: correct/wrong counts and fastest/slowest answer times.
+- Ollie the owl cheers along. Right answers earn points (faster = more), fill the rocket's fuel tank and set off confetti; streaks of 3, 5 and 10 get a big celebration.
+- At the end of a round the rocket launches – the more right answers, the higher it flies (clouds, space, the Moon or Saturn) – and the round earns 1–3 stars.
+- Collect 14 stickers and keep a daily practice streak. Progress is saved in the browser on this device.
 
 ### How it listens
 

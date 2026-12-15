@@ -12,15 +12,16 @@
     --card: #ffffff;
   }
   * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
+  html, body { margin: 0; }
   body {
+    min-height: 100vh; min-height: 100dvh;
     font-family: ui-rounded, "Nunito", "Trebuchet MS", system-ui, sans-serif;
     color: var(--ink);
     background: linear-gradient(135deg, var(--bg1), var(--bg2)) fixed;
-    display: flex; align-items: center; justify-content: center;
+    display: flex; justify-content: center;
     padding: 16px;
   }
-  main { width: 100%; max-width: 560px; }
+  main { width: 100%; max-width: 560px; margin: auto 0; }   /* centred, but never clipped when taller than the screen */
   [hidden] { display: none !important; }
 
   .card {
@@ -59,8 +60,10 @@
   .note.warn { color: #b45309; }
 
   /* ---------- game ---------- */
-  .topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-  .pill { background: rgba(255,255,255,.85); border-radius: 999px; padding: 6px 14px; font-weight: 800; }
+  .topbar { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .pill { background: rgba(255,255,255,.85); border-radius: 999px; padding: 6px 12px; font-weight: 800; white-space: nowrap; }
+  .topbar .linkbtn { white-space: nowrap; }
+  @media (max-width: 440px) { .topbar .lbl { display: none; } }
   .topbar .spacer { flex: 1; }
   .linkbtn {
     border: 0; background: rgba(255,255,255,.85); border-radius: 999px; padding: 6px 14px;
@@ -113,7 +116,7 @@
   .feedback { border-radius: 20px; padding: 16px; margin-top: 6px; animation: pop .25s ease-out; }
   .feedback.ok { background: #dcfce7; }
   .feedback.bad { background: #fee2e2; }
-  .feedback .title { font-size: 1.7rem; font-weight: 900; }
+  .feedback .title { font-size: 1.5rem; font-weight: 900; }
   .feedback .detail { font-size: 1.2rem; margin: 4px 0 12px; }
   .feedback button.big { max-width: 260px; }
   @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -140,8 +143,160 @@
   .table-wrap { max-height: 220px; overflow-y: auto; }
   button.big.secondary { background: #e2e8f0; color: var(--ink); box-shadow: 0 6px 0 #cbd5e1; margin-top: 14px; }
   button.big.secondary:active { box-shadow: 0 2px 0 #cbd5e1; }
+  /* ---------- Ollie the owl ---------- */
+  .buddy { width: 72px; height: 72px; flex: none; }
+  .buddy.big { width: 96px; height: 96px; }
+  .buddy svg { width: 100%; height: 100%; overflow: visible; animation: bob 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+  .buddy .eyes-happy, .buddy .eyes-sad, .buddy .cheeks { display: none; }
+  .buddy.happy .eyes-open, .buddy.super .eyes-open, .buddy.sad .eyes-open { display: none; }
+  .buddy.happy .eyes-happy, .buddy.super .eyes-happy, .buddy.sad .eyes-sad,
+  .buddy.happy .cheeks, .buddy.super .cheeks { display: inline; }
+  .buddy.listen svg { animation: tilt 2.6s ease-in-out infinite; }
+  .buddy.happy svg { animation: hop .45s ease-out 2; }
+  .buddy.super svg { animation: flip .9s ease-in-out; }
+  .buddy.sad svg { animation: none; transform: rotate(-8deg) translateY(4px); transition: transform .3s; }
+  .buddy .wing { transform-box: fill-box; }
+  .buddy .wing-l { transform-origin: 80% 15%; }
+  .buddy .wing-r { transform-origin: 20% 15%; }
+  .buddy.happy .wing-l, .buddy.super .wing-l { animation: flapL .18s ease-in-out 6; }
+  .buddy.happy .wing-r, .buddy.super .wing-r { animation: flapR .18s ease-in-out 6; }
+  .buddy .eyes-open { transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  @keyframes tilt { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+  @keyframes hop { 0%, 100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-14px) scale(1.05); } }
+  @keyframes flip { 0% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-22px) rotate(180deg); } 100% { transform: translateY(0) rotate(360deg); } }
+  @keyframes flapL { 50% { transform: rotate(35deg); } }
+  @keyframes flapR { 50% { transform: rotate(-35deg); } }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+
+  .buddy-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin: -8px 0 2px; }
+  .bubble {
+    position: relative; background: #f1f5f9; border-radius: 18px; padding: 10px 14px;
+    font-weight: 800; text-align: left; max-width: 68%;
+  }
+  .bubble::before {
+    content: ''; position: absolute; left: -8px; top: 50%; margin-top: -8px;
+    border: 8px solid transparent; border-right-color: #f1f5f9; border-left: 0;
+  }
+  .bubble.pop { animation: pop .25s ease-out; }
+
+  /* ---------- player card on the settings screen ---------- */
+  .player { display: flex; align-items: center; gap: 12px; background: #f5f3ff; border-radius: 20px; padding: 10px 12px; margin: 0 0 18px; }
+  .pinfo { flex: 1; text-align: left; min-width: 0; }
+  .pstreak { font-weight: 900; }
+  .pstars { font-size: .85rem; color: var(--muted); font-weight: 700; }
+  .week { display: flex; gap: 2px; margin-top: 6px; }
+  .week span { width: 26px; text-align: center; font-size: .7rem; color: var(--muted); font-weight: 800; }
+  .week span i { display: block; width: 18px; height: 18px; margin: 0 auto 2px; border-radius: 50%; background: #e2e8f0; }
+  .week span.done i { background: linear-gradient(#fbbf24, #f97316); }
+  .week span.today i { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .player .linkbtn { background: #fff; white-space: nowrap; margin-top: 8px; }
+
+  /* ---------- rocket fuel ---------- */
+  .fuel { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.85); border-radius: 999px; padding: 6px 12px; margin-bottom: 12px; }
+  .fuel-rocket { font-size: 1.4rem; display: inline-block; transform: rotate(-45deg); }
+  .fuel-rocket.rumble { animation: rumble .4s; }
+  .cells { flex: 1; display: flex; gap: 3px; }
+  .cells i { flex: 1; height: 14px; border-radius: 4px; background: #e2e8f0; }
+  .cells i.full { background: linear-gradient(#fbbf24, #f97316); animation: fillcell .35s ease-out; }
+  @keyframes rumble { 0%, 100% { transform: rotate(-45deg); } 25% { transform: rotate(-45deg) translate(-2px, 1px); } 75% { transform: rotate(-45deg) translate(2px, -1px); } }
+  @keyframes fillcell { from { transform: scaleY(.3); filter: brightness(1.6); } to { transform: scaleY(1); } }
+
+  /* ---------- celebrations ---------- */
+  #play { position: relative; }
+  .float-pts {
+    position: fixed; z-index: 60; font-size: 1.6rem; font-weight: 900; color: #f59e0b;
+    pointer-events: none; white-space: nowrap; text-shadow: 0 2px 0 #fff; animation: floatUp 1.2s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translateY(10px) scale(.7); }
+    20% { opacity: 1; transform: translateY(0) scale(1.15); }
+    100% { opacity: 0; transform: translateY(-45px) scale(1); }
+  }
+  .banner {
+    position: fixed; left: 50%; top: 36%; z-index: 60; pointer-events: none; white-space: nowrap;
+    background: linear-gradient(135deg, #f97316, #ec4899); color: #fff; font-size: 2rem; font-weight: 900;
+    padding: 16px 28px; border-radius: 24px; box-shadow: 0 10px 30px rgba(0,0,0,.2);
+    animation: bannerIn 1.7s ease-out forwards;
+  }
+  @keyframes bannerIn {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(-8deg); }
+    15% { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(3deg); }
+    25% { transform: translate(-50%, -50%) scale(1) rotate(0); }
+    80% { opacity: 1; transform: translate(-50%, -50%); }
+    100% { opacity: 0; transform: translate(-50%, -90%); }
+  }
+  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 55; }
+
+  /* ---------- rocket launch ---------- */
+  .overlay { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15,23,42,.55); }
+  .launch-card { width: 100%; max-width: 560px; background: #fff; border-radius: 28px; padding: 14px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .sky {
+    position: relative; height: min(60vh, 520px); border-radius: 20px; overflow: hidden;
+    background:
+      radial-gradient(2px 2px at 15% 8%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 35% 18%, #fff 50%, transparent 51%),
+      radial-gradient(2px 2px at 70% 6%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 85% 22%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 55% 30%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 8% 34%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 92% 40%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 28% 44%, #fff 50%, transparent 51%),
+      linear-gradient(to top, #bae6fd 0%, #7dd3fc 16%, #3b82f6 40%, #1e3a8a 64%, #0b1026 100%);
+  }
+  .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 6%; background: #4ade80; }
+  .ground::after { content: ''; position: absolute; left: 50%; top: -6px; width: 70px; margin-left: -35px; height: 8px; border-radius: 4px; background: #64748b; }
+  .mark { position: absolute; display: flex; align-items: center; gap: 6px; font-size: 2rem; line-height: 1; }
+  .mark small { font-size: .75rem; font-weight: 800; color: #fff; background: rgba(15,23,42,.35); padding: 2px 8px; border-radius: 999px; }
+  .mark.reached { animation: glow .8s ease-in-out 3; }
+  @keyframes glow { 50% { transform: scale(1.3); filter: drop-shadow(0 0 12px #fde047); } }
+  .rocket { position: absolute; left: 50%; bottom: 6%; width: 64px; height: 96px; margin-left: -32px; transition: bottom 2.6s cubic-bezier(.55, 0, .25, 1); }
+  .rocket .ship { position: absolute; left: 6px; top: 0; font-size: 50px; line-height: 1; transform: rotate(-45deg); }
+  .rocket .flame {
+    position: absolute; left: 50%; top: 56px; width: 18px; height: 34px; margin-left: -9px; opacity: 0; transform-origin: 50% 0;
+    border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%;
+    background: radial-gradient(circle at 50% 30%, #fff7ae, #fbbf24 40%, #f97316 70%, transparent 72%);
+  }
+  .rocket.flying .flame { opacity: 1; animation: flicker .12s infinite alternate; }
+  .rocket.flying .ship { animation: shake .1s infinite; }
+  @keyframes flicker { from { transform: scaleY(.8); } to { transform: scaleY(1.3); } }
+  @keyframes shake { from { transform: rotate(-45deg) translateX(-1px); } to { transform: rotate(-45deg) translateX(1px); } }
+  .countdown {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+    font-size: 4rem; font-weight: 900; color: #fff; text-shadow: 0 4px 16px rgba(0,0,0,.45);
+  }
+  .countdown.tick { animation: pop .3s ease-out; }
+  .launch-msg { font-size: 1.35rem; font-weight: 900; margin: 12px 0 10px; min-height: 1.5em; }
+
+  /* ---------- summary extras ---------- */
+  .sum-head { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 6px; }
+  .stars { font-size: 2.3rem; letter-spacing: 4px; }
+  .stars span { display: inline-block; filter: grayscale(1); opacity: .3; }
+  .stars span.on { filter: none; opacity: 1; animation: starPop .5s ease-out backwards; }
+  @keyframes starPop { 0% { transform: scale(0) rotate(-90deg); } 70% { transform: scale(1.3) rotate(10deg); } 100% { transform: scale(1); } }
+  .highlights { display: grid; gap: 8px; margin: 0 0 14px; }
+  .hl { background: #fef9c3; border-radius: 16px; padding: 10px 14px; font-weight: 800; text-align: left; }
+  .hl.space { background: #e0f2fe; }
+  .hl.fire { background: #ffedd5; }
+  .badge { display: inline-block; background: #ec4899; color: #fff; font-size: .75rem; padding: 2px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+
+  /* ---------- stickers ---------- */
+  .newstickers { background: #f5f3ff; border-radius: 18px; padding: 12px; margin-bottom: 14px; text-align: center; }
+  .ns-title { font-weight: 900; margin-bottom: 8px; }
+  .sticker-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .sticker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 14px 8px; margin: 0 0 18px; }
+  .sticker { width: 96px; margin: 0 auto; text-align: center; }
+  .sticker .em {
+    display: block; width: 64px; height: 64px; line-height: 64px; margin: 0 auto 4px; font-size: 2.3rem;
+    border-radius: 50%; background: #fff; box-shadow: 0 3px 0 #ddd6fe, 0 0 0 3px #ede9fe;
+  }
+  .sticker b { display: block; font-size: .8rem; }
+  .sticker small { display: block; font-size: .7rem; color: var(--muted); line-height: 1.2; }
+  .sticker.locked .em { filter: grayscale(1); opacity: .35; box-shadow: none; background: #f1f5f9; }
+  .sticker.new .em { animation: starPop .6s ease-out backwards; }
+  .book { width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; text-align: center; }
+  .book h2 { margin: 0 0 4px; font-size: 1.8rem; }
+  .book .linkbtn { background: none; color: var(--muted); font-weight: 600; font-size: .85rem; margin-top: 12px; text-decoration: underline; }
+
   @media (prefers-reduced-motion: reduce) {
-    .feedback, .mic .dot { animation: none; }
+    .feedback, .mic .dot, .buddy svg, .buddy *, .float-pts, .banner, .stars span.on, .sticker.new .em,
+    .rocket.flying .ship, .rocket.flying .flame, .mark.reached { animation: none !important; }
   }
 </style>
 </head>
@@ -152,6 +307,16 @@
   <section id="setup" class="card">
     <h1>🎤 Math Whiz</h1>
     <p class="sub">Say the answer out loud!</p>
+
+    <div class="player">
+      <div class="buddy" id="setupBuddy"></div>
+      <div class="pinfo">
+        <div class="pstreak" id="dayText"></div>
+        <div class="week" id="week"></div>
+        <div class="pstars">⭐ <span id="starCount">0</span> stars collected</div>
+        <button class="linkbtn" id="openBook" type="button">📒 My stickers <span id="bookCount">0</span></button>
+      </div>
+    </div>
 
     <fieldset>
       <legend>What do you want to practice?</legend>
@@ -205,10 +370,14 @@
   <section id="game" hidden>
     <div class="topbar">
       <span class="pill" title="Question number">Q <span id="qnum">1</span>/<span id="qtotal">10</span></span>
-      <span class="pill" title="Correct answers">⭐ <span id="score">0</span></span>
+      <span class="pill" title="Points">🏆 <span id="points">0</span></span>
       <span class="pill" title="Correct in a row">🔥 <span id="streak">0</span></span>
       <span class="spacer"></span>
-      <button class="linkbtn" id="back">⚙️ Settings</button>
+      <button class="linkbtn" id="back" aria-label="Settings">⚙️<span class="lbl"> Settings</span></button>
+    </div>
+    <div class="fuel" title="Rocket fuel – every right answer adds some">
+      <span class="fuel-rocket" id="fuelRocket">🚀</span>
+      <div class="cells" id="cells"></div>
     </div>
 
     <div class="card game-card">
@@ -221,6 +390,10 @@
       </div>
 
       <div id="play">
+      <div class="buddy-row">
+        <div class="buddy" id="gameBuddy"></div>
+        <div class="bubble" id="bubble">Let’s go!</div>
+      </div>
       <div id="problem" aria-live="polite">–</div>
 
       <div class="ring" aria-hidden="true">
@@ -255,8 +428,19 @@
 
   <!-- ===== Round summary ===== -->
   <section id="summary" class="card" hidden>
-    <h1>🏁 Round complete!</h1>
+    <div class="sum-head">
+      <div class="buddy big" id="sumBuddy"></div>
+      <div>
+        <h1>Round complete!</h1>
+        <div class="stars" id="stars" aria-label="Stars"></div>
+      </div>
+    </div>
     <p class="sub" id="sumMsg"></p>
+    <div class="highlights" id="highlights"></div>
+    <div class="newstickers" id="newStickers" hidden>
+      <div class="ns-title">🎁 New stickers!</div>
+      <div class="sticker-row" id="nsRow"></div>
+    </div>
     <div class="stats">
       <div class="stat good"><b id="sCorrect">0</b><span>✅ Correct</span></div>
       <div class="stat bad"><b id="sWrong">0</b><span>❌ Wrong</span></div>
@@ -271,10 +455,41 @@
       </table>
     </div>
     <button class="big" id="again">Play again</button>
+    <button class="big secondary" id="sumBook">📒 My stickers</button>
     <button class="big secondary" id="sumSettings">⚙️ Settings</button>
   </section>
 
 </main>
+
+<!-- ===== Rocket launch ===== -->
+<div class="overlay" id="launch" hidden>
+  <div class="launch-card">
+    <div class="sky">
+      <div class="mark" data-dest="4" style="bottom:86%; left:12%">🪐<small>Saturn</small></div>
+      <div class="mark" data-dest="3" style="bottom:72%; right:12%"><small>Moon</small>🌕</div>
+      <div class="mark" data-dest="2" style="bottom:50%; left:10%">🛰️<small>Space</small></div>
+      <div class="mark" data-dest="1" style="bottom:28%; right:8%"><small>Clouds</small>☁️☁️</div>
+      <div class="ground"></div>
+      <div class="rocket" id="rocket"><span class="ship">🚀</span><span class="flame"></span></div>
+      <div class="countdown" id="countdown"></div>
+    </div>
+    <div class="launch-msg" id="launchMsg"></div>
+    <button class="big" id="toResults" hidden>See my results ➜</button>
+  </div>
+</div>
+
+<!-- ===== Sticker book ===== -->
+<div class="overlay" id="bookModal" hidden>
+  <div class="card book" role="dialog" aria-labelledby="bookTitle">
+    <h2 id="bookTitle">📒 My stickers</h2>
+    <p class="sub" id="bookSub"></p>
+    <div class="sticker-grid" id="bookGrid"></div>
+    <button class="big" id="closeBook">Close</button>
+    <button class="linkbtn" id="resetProgress" type="button">Reset stickers, stars and streak</button>
+  </div>
+</div>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
 
 <script>
 'use strict';
@@ -441,8 +656,25 @@ function tone(freq, start, dur, type = 'sine', vol = 0.15) {
   o.connect(g).connect(audioCtx.destination);
   o.start(t0); o.stop(t0 + dur);
 }
-const soundOk  = () => { tone(660, 0, .15); tone(880, .12, .25); };
-const soundBad = () => { tone(220, 0, .35, 'sawtooth', .1); };
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const JINGLES = [[523, 659, 784], [784, 1047], [659, 784, 1047], [988, 1319], [587, 740, 880]];
+const soundOk      = () => pick(JINGLES).forEach((f, i) => tone(f, i * .09, .22));
+const soundBad     = () => { tone(392, 0, .18, 'triangle', .12); tone(311, .16, .3, 'triangle', .12); };
+const soundFanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, i === 3 ? .5 : .2, 'square', .06));
+const soundBeep    = hi => tone(hi ? 988 : 660, 0, hi ? .4 : .15, 'square', .06);
+const soundSticker = () => [1047, 1319, 1568].forEach((f, i) => tone(f, i * .08, .25, 'sine', .12));
+function soundWhoosh() {
+  if (!audioCtx || IS_IOS) return;
+  const t0 = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(110, t0);
+  o.frequency.exponentialRampToValueAtTime(900, t0 + 2.4);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.05, t0 + 0.3);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.6);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(t0); o.stop(t0 + 2.7);
+}
 
 /* ======================= microphone / speech recognition ======================= */
 let rec = null, wantListen = false, listening = false, listenToken = 0;
@@ -804,23 +1036,307 @@ function ensureTimer() {
   startTimer();
 }
 
+/* ======================= Ollie the owl ======================= */
+const OWL_SVG = `<svg viewBox="0 0 100 100" aria-hidden="true">
+  <path d="M24 32 L27 10 L41 25 Z" fill="#7c5cbf"/><path d="M76 32 L73 10 L59 25 Z" fill="#7c5cbf"/>
+  <ellipse class="wing wing-l" cx="21" cy="62" rx="9" ry="19" fill="#6d4fb3"/>
+  <ellipse class="wing wing-r" cx="79" cy="62" rx="9" ry="19" fill="#6d4fb3"/>
+  <ellipse cx="50" cy="57" rx="31" ry="35" fill="#8b6cd1"/>
+  <ellipse cx="50" cy="68" rx="19" ry="20" fill="#ede4ff"/>
+  <path d="M41 64 q4 4 8 0 M51 64 q4 4 8 0 M45 72 q4 4 8 0" stroke="#c4b5fd" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <g class="eyes-open">
+    <circle cx="37" cy="42" r="12" fill="#fff"/><circle cx="63" cy="42" r="12" fill="#fff"/>
+    <circle cx="38" cy="43" r="5.5" fill="#1e293b"/><circle cx="62" cy="43" r="5.5" fill="#1e293b"/>
+    <circle cx="40" cy="41" r="1.8" fill="#fff"/><circle cx="64" cy="41" r="1.8" fill="#fff"/>
+  </g>
+  <g class="eyes-happy" stroke="#1e293b" stroke-width="4" fill="none" stroke-linecap="round">
+    <path d="M28 45 Q37 34 46 45"/><path d="M54 45 Q63 34 72 45"/>
+  </g>
+  <g class="eyes-sad">
+    <circle cx="37" cy="43" r="11" fill="#fff"/><circle cx="63" cy="43" r="11" fill="#fff"/>
+    <circle cx="37" cy="47" r="5" fill="#1e293b"/><circle cx="63" cy="47" r="5" fill="#1e293b"/>
+    <path d="M25 38 L48 34 L48 30 L25 30 Z M75 38 L52 34 L52 30 L75 30 Z" fill="#8b6cd1"/>
+  </g>
+  <g class="cheeks" fill="#f9a8d4" opacity=".8"><circle cx="27" cy="54" r="4"/><circle cx="73" cy="54" r="4"/></g>
+  <path d="M45 50 L55 50 L50 58 Z" fill="#f59e0b"/>
+  <path d="M40 91 l-4 6 M40 91 v6 M40 91 l4 6 M60 91 l-4 6 M60 91 v6 M60 91 l4 6" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
+document.querySelectorAll('.buddy').forEach(el => { el.innerHTML = OWL_SVG; });
+
+const SAY = {
+  hello:   ['Hi, I’m Ollie! Let’s fill up the rocket! 🚀', 'Ready? Let’s go!', 'Every right answer is rocket fuel! 🚀'],
+  ask:     ['You can do it!', 'Say it loud!', 'Take your time!', 'I’m listening! 👂', 'Think… then say it!', 'Go, go, go!'],
+  right:   ['Hooray!', 'Awesome!', 'You got it!', 'Super!', 'Brilliant!', 'Yes!!', 'Woo-hoo!', 'Hoot hoot! 🦉'],
+  fast:    ['Whoa, so fast! ⚡', 'Lightning speed! ⚡', 'Super quick!'],
+  wrong:   ['Nice try!', 'Almost!', 'Oops – that’s okay!', 'Good try! You’ll get the next one.'],
+  timeout: ['Out of time – no worries!', 'Too quick for us! Next one!'],
+};
+
+/** Changes a buddy's mood (idle, listen, happy, super, sad) – restarting its animation – and what it says. */
+function buddySay(mood, msg, el = $('gameBuddy'), bubble = $('bubble')) {
+  const base = el.classList.contains('big') ? 'buddy big' : 'buddy';
+  el.className = base;
+  void el.offsetWidth;                         // restart the animation even for the same mood
+  el.className = base + (mood === 'idle' ? '' : ' ' + mood);
+  if (msg != null && bubble) {
+    bubble.textContent = msg;
+    bubble.classList.remove('pop'); void bubble.offsetWidth; bubble.classList.add('pop');
+  }
+}
+
+/* ======================= celebrations ======================= */
+const confetti = (() => {
+  const cv = $('confetti'), cx = cv.getContext('2d');
+  const COLORS = ['#f43f5e', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#ec4899', '#facc15'];
+  let parts = [], raf = 0;
+  function tick() {
+    const d = window.devicePixelRatio || 1;
+    cx.clearRect(0, 0, cv.width, cv.height);
+    parts = parts.filter(q => q.y < innerHeight + 40 && q.life < 260);
+    for (const q of parts) {
+      q.vx *= .99; q.vy += q.g; q.x += q.vx; q.y += q.vy; q.r += q.vr; q.life++;
+      cx.save(); cx.translate(q.x * d, q.y * d); cx.rotate(q.r);
+      cx.fillStyle = q.c; cx.fillRect(-q.w * d / 2, -q.h * d / 2, q.w * d, q.h * d);
+      cx.restore();
+    }
+    raf = parts.length ? requestAnimationFrame(tick) : 0;
+  }
+  return {
+    burst(n = 40, x = innerWidth / 2, y = innerHeight / 3) {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const d = window.devicePixelRatio || 1;
+      if (cv.width !== innerWidth * d || cv.height !== innerHeight * d) { cv.width = innerWidth * d; cv.height = innerHeight * d; }
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 8;
+        parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 5, g: .22 + Math.random() * .1,
+          w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, r: Math.random() * 6, vr: (Math.random() - .5) * .4,
+          c: pick(COLORS), life: 0 });
+      }
+      if (!raf) raf = requestAnimationFrame(tick);
+    }
+  };
+})();
+function burstAt(el, n) {
+  const r = el.getBoundingClientRect();
+  confetti.burst(n, r.left + r.width / 2, r.top + r.height / 2);
+}
+function floatPoints(text) {
+  const el = document.createElement('div');
+  el.className = 'float-pts';
+  el.textContent = text;
+  const r = $('points').parentElement.getBoundingClientRect();   // rises into the 🏆 points pill
+  el.style.left = r.left + 'px';
+  el.style.top = (r.bottom + 6) + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1300);
+}
+function showBanner(text) {
+  const el = document.createElement('div');
+  el.className = 'banner';
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1800);
+}
+
+/* ======================= rocket ======================= */
+const DESTS = [               // where the rocket gets to, by share of right answers
+  { name: 'a little hop', em: '🌱', h: 12 },
+  { name: 'the clouds', em: '☁️', h: 24 },
+  { name: 'outer space', em: '🛰️', h: 44 },
+  { name: 'the Moon', em: '🌕', h: 62 },
+  { name: 'Saturn', em: '🪐', h: 74 },
+];
+function destFor(correct, total) {
+  const f = total ? correct / total : 0;
+  return f >= 1 ? 4 : f >= .7 ? 3 : f >= .4 ? 2 : f > 0 ? 1 : 0;
+}
+function buildFuel() { $('cells').innerHTML = '<i></i>'.repeat(settings.count); }
+function addFuel(n) {
+  const cell = $('cells').children[n - 1];
+  if (cell) cell.classList.add('full');
+  const r = $('fuelRocket');
+  r.classList.remove('rumble'); void r.offsetWidth; r.classList.add('rumble');
+}
+
+let launchToken = 0, pendingOutcome = null;
+function showLaunch(o) {
+  const token = ++launchToken;
+  pendingOutcome = o;
+  $('game').hidden = true;
+  $('launch').hidden = false;
+  const rocket = $('rocket'), cd = $('countdown');
+  rocket.classList.remove('flying');
+  rocket.style.transition = 'none'; rocket.style.bottom = '6%'; void rocket.offsetWidth; rocket.style.transition = '';
+  document.querySelectorAll('.mark').forEach(m => m.classList.remove('reached'));
+  $('launchMsg').textContent = `Rocket fuel: ${o.correct} of ${o.total}. Count down with me!`;
+  $('toResults').hidden = true;
+  const steps = ['3', '2', '1', 'Blast off!'];
+  let i = 0;
+  const step = () => {
+    if (token !== launchToken) return;
+    if (i < steps.length) {
+      cd.textContent = steps[i];
+      cd.classList.remove('tick'); void cd.offsetWidth; cd.classList.add('tick');
+      soundBeep(i === 3);
+      i++;
+      setTimeout(step, i === steps.length ? 500 : 800);
+      return;
+    }
+    cd.textContent = '';
+    const d = DESTS[o.destIndex];
+    rocket.classList.add('flying');
+    soundWhoosh();
+    rocket.style.bottom = d.h + '%';
+    setTimeout(() => {
+      if (token !== launchToken) return;
+      const mark = document.querySelector(`.mark[data-dest="${o.destIndex}"]`);
+      if (mark) mark.classList.add('reached');
+      $('launchMsg').textContent = o.destIndex
+        ? `Your rocket reached ${d.name}! ${d.em}` : 'A little hop! Right answers make it fly higher 🌱';
+      if (o.destIndex >= 3) { burstAt(mark || rocket, 140); soundFanfare(); } else soundOk();
+      $('toResults').hidden = false;
+      $('toResults').focus();
+    }, 2700);
+  };
+  setTimeout(step, 500);
+}
+$('toResults').addEventListener('click', () => {
+  ++launchToken;
+  $('launch').hidden = true;
+  showSummary(pendingOutcome);
+});
+
+/* ======================= progress: stars, high scores, stickers, daily streak ======================= */
+const PROGRESS_KEY = 'mathwhiz.progress';
+const freshProgress = () => ({ stickers: {}, best: {}, stars: 0, rounds: 0, totalCorrect: 0, addCorrect: 0, subCorrect: 0,
+  days: [], dayStreak: 0, lastDay: null });
+const progress = freshProgress();
+try { Object.assign(progress, JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}')); } catch (e) {}
+function saveProgress() { try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); } catch (e) {} }
+
+const dayKey = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
+
+/** The streak as it stands now: it is broken once a whole day has been missed. */
+function liveDayStreak() {
+  if (!progress.lastDay) return 0;
+  return daysBetween(progress.lastDay, dayKey()) <= 1 ? progress.dayStreak : 0;
+}
+/** Called when a round is finished: counts today as a practice day. */
+function recordPractice() {
+  const today = dayKey();
+  const firstToday = progress.lastDay !== today;
+  if (firstToday) {
+    progress.dayStreak = progress.lastDay && daysBetween(progress.lastDay, today) === 1 ? progress.dayStreak + 1 : 1;
+    progress.lastDay = today;
+    progress.days = progress.days.filter(d => daysBetween(d, today) < 60).concat(today);
+  }
+  return { streak: progress.dayStreak, firstToday };
+}
+
+const STICKERS = [
+  { id: 'first',     em: '🎈', name: 'First Round',    hint: 'Finish a round',                        test: () => true },
+  { id: 'perfect',   em: '💯', name: 'Perfect!',       hint: 'Every answer right in a round',          test: c => c.correct === c.total },
+  { id: 'fire5',     em: '🔥', name: 'On Fire',        hint: '5 right in a row',                      test: c => c.bestStreak >= 5 },
+  { id: 'fire10',    em: '🌟', name: 'Unstoppable',    hint: '10 right in a row',                     test: c => c.bestStreak >= 10 },
+  { id: 'lightning', em: '⚡', name: 'Lightning',      hint: 'A right answer in under 2 seconds',     test: c => c.fastest !== null && c.fastest < 2000 },
+  { id: 'moon',      em: '🌕', name: 'Moon Landing',   hint: 'Fly the rocket to the Moon',            test: c => c.destIndex >= 3 },
+  { id: 'saturn',    em: '🪐', name: 'Space Explorer', hint: 'Fly the rocket all the way to Saturn',  test: c => c.destIndex >= 4 },
+  { id: 'bigbrain',  em: '🧠', name: 'Big Brain',      hint: '3 stars on Hard or Expert',             test: c => c.stars === 3 && +c.level >= 3 },
+  { id: 'plus50',    em: '➕', name: 'Plus Pro',       hint: '50 right additions',                    test: () => progress.addCorrect >= 50 },
+  { id: 'minus50',   em: '➖', name: 'Minus Master',   hint: '50 right subtractions',                 test: () => progress.subCorrect >= 50 },
+  { id: 'hundred',   em: '🎯', name: 'Sharp Shooter',  hint: '100 right answers in total',            test: () => progress.totalCorrect >= 100 },
+  { id: 'rounds10',  em: '🦉', name: 'Ollie’s Friend', hint: 'Finish 10 rounds',                      test: () => progress.rounds >= 10 },
+  { id: 'day3',      em: '📅', name: '3-Day Streak',   hint: 'Practice 3 days in a row',              test: () => progress.dayStreak >= 3 },
+  { id: 'day7',      em: '🏅', name: 'Week Warrior',   hint: 'Practice 7 days in a row',              test: () => progress.dayStreak >= 7 },
+];
+const stickerHTML = (st, earned, extra = '', delay = 0) =>
+  `<div class="sticker ${earned ? '' : 'locked'} ${extra}"><span class="em" style="animation-delay:${delay}s">${st.em}</span>` +
+  `<b>${st.name}</b><small>${st.hint}</small></div>`;
+
+/** Scores the finished round and saves stars, high score, stickers and the daily streak. */
+function roundOutcome() {
+  const total = results.length;
+  const right = results.filter(r => r.result === 'correct');
+  const correct = right.length;
+  const pct = total ? correct / total : 0;
+  const stars = pct >= .9 ? 3 : pct >= .6 ? 2 : 1;
+  const destIndex = destFor(correct, total);
+  const fastest = right.length ? Math.min(...right.map(r => r.ms)) : null;
+
+  progress.rounds++;
+  progress.stars += stars;
+  progress.totalCorrect += correct;
+  progress.addCorrect += right.filter(r => r.sym === '+').length;
+  progress.subCorrect += right.filter(r => r.sym !== '+').length;
+  const prevBest = progress.best[settings.level] || 0;
+  const newBest = points > prevBest;
+  if (newBest) progress.best[settings.level] = points;
+  const day = recordPractice();
+
+  const ctx = { total, correct, stars, destIndex, fastest, bestStreak: bestStreakRound, level: settings.level };
+  const newStickers = STICKERS.filter(st => !progress.stickers[st.id] && st.test(ctx));
+  newStickers.forEach(st => { progress.stickers[st.id] = dayKey(); });
+  saveProgress();
+  return { total, correct, stars, destIndex, points, newBest, prevBest, day, newStickers };
+}
+
+/* ---------- player card and sticker book ---------- */
+function renderPlayer() {
+  const streakNow = liveDayStreak(), today = dayKey();
+  $('dayText').textContent = streakNow === 0 ? 'Start a practice streak today! 🔥'
+    : progress.lastDay === today ? `🔥 ${streakNow}-day streak! Well done today.`
+    : `🔥 ${streakNow}-day streak – play today to keep it!`;
+  let week = '';
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const key = dayKey(d);
+    week += `<span class="${progress.days.includes(key) ? 'done' : ''} ${i === 0 ? 'today' : ''}"><i></i>${'SMTWTFS'[d.getDay()]}</span>`;
+  }
+  $('week').innerHTML = week;
+  $('starCount').textContent = progress.stars;
+  $('bookCount').textContent = `${Object.keys(progress.stickers).length}/${STICKERS.length}`;
+  buddySay('idle', null, $('setupBuddy'), null);
+}
+function openBook() {
+  const n = Object.keys(progress.stickers).length;
+  $('bookSub').textContent = `${n} of ${STICKERS.length} collected · ⭐ ${progress.stars} stars`;
+  $('bookGrid').innerHTML = STICKERS.map(st => stickerHTML(st, !!progress.stickers[st.id])).join('');
+  $('bookModal').hidden = false;
+  $('closeBook').focus();
+}
+$('openBook').addEventListener('click', openBook);
+$('sumBook').addEventListener('click', openBook);
+$('closeBook').addEventListener('click', () => { $('bookModal').hidden = true; renderPlayer(); });
+$('resetProgress').addEventListener('click', () => {
+  if (!confirm('Reset all stickers, stars, high scores and the daily streak?')) return;
+  for (const k of Object.keys(progress)) delete progress[k];
+  Object.assign(progress, freshProgress());
+  saveProgress();
+  openBook();
+  renderPlayer();
+});
+
 /* ======================= game flow ======================= */
 let state = 'idle';            // 'idle' | 'asking' | 'done'
 let score = 0, streak = 0, advanceTimer = 0;
+let points = 0, bestStreakRound = 0;
 let results = [];              // one entry per finished question in this round
 let questionStart = 0;
 
-function renderStats() { $('score').textContent = score; $('streak').textContent = streak; }
+function renderStats() { $('points').textContent = points; $('streak').textContent = streak; }
 
 function nextQuestion() {
   clearTimeout(advanceTimer);
-  if (results.length >= settings.count) { showSummary(); return; }
+  if (results.length >= settings.count) { endRound(); return; }
   current = makeProblem();
   $('qnum').textContent = results.length + 1;
   $('qtotal').textContent = settings.count;
   state = 'asking';
   $('problem').className = '';
   $('problem').textContent = `${current.a} ${current.sym} ${current.b} = ?`;
+  buddySay('listen', results.length ? pick(SAY.ask) : pick(SAY.hello));
   $('feedback').hidden = true;
   $('askArea').hidden = false;
   $('heard').textContent = '';
@@ -841,7 +1357,7 @@ function finish(result, said) {
   stopTimer();
   stopListening();
   const ms = result === 'timeout' ? settings.time * 1000 : performance.now() - questionStart;
-  results.push({ text: `${current.a} ${current.sym} ${current.b}`, ans: current.ans, said, result, ms });
+  results.push({ text: `${current.a} ${current.sym} ${current.b}`, sym: current.sym, ans: current.ans, said, result, ms });
   const lastOne = results.length >= settings.count;
 
   const ok = result === 'correct';
@@ -856,16 +1372,34 @@ function finish(result, said) {
 
   if (ok) {
     score++; streak++;
-    $('fbTitle').textContent = '🎉 Correct! Great job!';
-    $('fbDetail').textContent = '';
-    soundOk();
+    bestStreakRound = Math.max(bestStreakRound, streak);
+    // 10 points, up to 10 more for speed, and a bonus for every 5 in a row
+    const speed = Math.max(0, 1 - ms / (settings.time * 1000));
+    const bonus = streak % 5 === 0 ? 10 : 0;
+    const gained = 10 + Math.round(10 * speed) + bonus;
+    const fast = ms < 3000;
+    points += gained;
+    floatPoints(`+${gained}${fast ? ' ⚡' : ''}`);
+    addFuel(score);
+    $('fbTitle').textContent = '🎉 Correct! ' + pick(['Great job!', 'Well done!', 'Awesome!', 'Super!']);
+    $('fbDetail').textContent = bonus ? `🔥 Streak bonus +${bonus}!` : '';
+    if ([3, 5, 10, 15, 20, 25, 30].includes(streak)) {
+      showBanner(streak >= 10 ? `🌟 ${streak} in a row!` : `🔥 ${streak} in a row!`);
+      confetti.burst(streak >= 10 ? 160 : 90);
+      soundFanfare();
+      buddySay('super', streak >= 10 ? 'UNSTOPPABLE! 🌟' : `${streak} in a row! 🔥`);
+    } else {
+      burstAt(p, 30);
+      soundOk();
+      buddySay('happy', fast ? pick(SAY.fast) : pick(SAY.right));
+    }
     if (activeEngine === 'browser' && gestureNeeded && !lastOne) {       // the Next tap also lets the browser start listening
       $('next').hidden = false;
       $('next').textContent = 'Next ➜';
       $('next').focus();
     } else {
       $('next').hidden = true;
-      advanceTimer = setTimeout(nextQuestion, 1400);
+      advanceTimer = setTimeout(nextQuestion, [3, 5, 10, 15, 20, 25, 30].includes(streak) ? 1900 : 1400);
     }
   } else {
     streak = 0;
@@ -873,8 +1407,9 @@ function finish(result, said) {
     $('fbDetail').textContent = (result === 'wrong' ? `You said ${said}. ` : '') +
       `The answer is ${current.ans}.`;
     $('next').hidden = false;
-    $('next').textContent = lastOne ? 'See results ➜' : 'Next ➜';
+    $('next').textContent = lastOne ? 'Launch the rocket! 🚀' : 'Next ➜';
     soundBad();
+    buddySay('sad', result === 'timeout' ? pick(SAY.timeout) : pick(SAY.wrong));
     $('next').focus();
   }
   renderStats();
@@ -894,11 +1429,33 @@ $('typedForm').addEventListener('submit', e => {
 
 const fmtSec = ms => (ms / 1000).toFixed(1) + ' s';
 
-function showSummary() {
+function endRound() {
+  state = 'idle';
+  stopListening();
+  voskCloseMic();
+  showLaunch(roundOutcome());
+}
+
+function showSummary(o) {
   state = 'idle';
   voskCloseMic();
   $('game').hidden = true;
   $('summary').hidden = false;
+
+  buddySay(o.stars === 3 ? 'super' : 'happy', null, $('sumBuddy'), null);
+  $('stars').innerHTML = [1, 2, 3].map(n =>
+    `<span class="${n <= o.stars ? 'on' : ''}" style="animation-delay:${.15 + n * .25}s">⭐</span>`).join('');
+  const d = DESTS[o.destIndex], ds = o.day.streak;
+  $('highlights').innerHTML = [
+    `<div class="hl">🏆 ${o.points} points${o.newBest && o.prevBest ? '<span class="badge">New high score!</span>' : ''}</div>`,
+    `<div class="hl space">🚀 The rocket reached ${d.name} ${d.em}</div>`,
+    `<div class="hl fire">📅 ${!o.day.firstToday ? `${ds}-day streak – you already practiced today 👍`
+      : ds > 1 ? `${ds}-day streak! Come back tomorrow to make it ${ds + 1} 🔥` : 'Day 1 of your streak – come back tomorrow! 🔥'}</div>`,
+  ].join('');
+  $('newStickers').hidden = !o.newStickers.length;
+  $('nsRow').innerHTML = o.newStickers.map((st, i) => stickerHTML(st, true, 'new', .9 + i * .2)).join('');
+  if (o.newStickers.length) setTimeout(soundSticker, 900);
+  if (o.stars === 3 || o.newStickers.length) setTimeout(() => confetti.burst(120), 600);
 
   const total = results.length;
   const correct = results.filter(r => r.result === 'correct').length;
@@ -934,7 +1491,10 @@ let roundToken = 0;
 function startRound() {
   const round = ++roundToken;
   micBlocked = false;
-  score = 0; streak = 0; current = null; results = []; renderStats();
+  score = 0; streak = 0; points = 0; bestStreakRound = 0; current = null; results = []; renderStats();
+  buildFuel();
+  ++launchToken;
+  $('launch').hidden = true;
   $('setup').hidden = true;
   $('summary').hidden = true;
   $('game').hidden = false;
@@ -986,6 +1546,9 @@ $('again').addEventListener('click', startRound);
 
 function showSetup() {
   ++roundToken;
+  ++launchToken;
+  $('launch').hidden = true;
+  renderPlayer();
   clearTimeout(advanceTimer);
   voskCloseMic();
   hideLoading();
@@ -1007,6 +1570,7 @@ $('start').addEventListener('click', () => {
 // first-run notes
 (function init() {
   applySettingsToForm();
+  renderPlayer();
   const note = $('supportNote');
   if (settings.engine === 'vosk' && VOSK_OK && voskCached()) loadVosk().catch(() => {});  // warm up early
   if (!SR && !VOSK_OK) {

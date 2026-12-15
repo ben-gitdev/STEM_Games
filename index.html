@@ -231,22 +231,36 @@
   /* ---------- rocket launch ---------- */
   .overlay { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15,23,42,.55); }
   .launch-card { width: 100%; max-width: 560px; background: #fff; border-radius: 28px; padding: 14px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
-  .sky {
-    position: relative; height: min(60vh, 520px); border-radius: 20px; overflow: hidden;
-    background:
-      radial-gradient(2px 2px at 15% 8%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 35% 18%, #fff 50%, transparent 51%),
-      radial-gradient(2px 2px at 70% 6%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 85% 22%, #fff 50%, transparent 51%),
-      radial-gradient(1.5px 1.5px at 55% 30%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 8% 34%, #fff 50%, transparent 51%),
-      radial-gradient(1.5px 1.5px at 92% 40%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 28% 44%, #fff 50%, transparent 51%),
-      linear-gradient(to top, #bae6fd 0%, #7dd3fc 16%, #3b82f6 40%, #1e3a8a 64%, #0b1026 100%);
+  .sky { position: relative; height: min(60vh, 520px); border-radius: 20px; overflow: hidden; background: #050816; }
+  .world {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 600%; will-change: transform;
+    background: linear-gradient(to top, #bae6fd 0%, #7dd3fc 7%, #3b82f6 18%, #1e3a8a 30%, #0b1026 42%, #050816 100%);
   }
-  .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 6%; background: #4ade80; }
-  .ground::after { content: ''; position: absolute; left: 50%; top: -6px; width: 70px; margin-left: -35px; height: 8px; border-radius: 4px; background: #64748b; }
+  .stars {
+    position: absolute; left: 0; right: 0; top: 0; height: 66%;
+    background:
+      radial-gradient(2px 2px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 90px 80px, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 150px 20px, #fff 50%, transparent 51%), radial-gradient(2px 2px at 60px 120px, #fde68a 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 130px 140px, #fff 50%, transparent 51%);
+    background-size: 180px 160px;
+    -webkit-mask-image: linear-gradient(to top, transparent, #000 25%); mask-image: linear-gradient(to top, transparent, #000 25%);
+  }
+  .deco { position: absolute; font-size: 2rem; line-height: 1; }
+  .ground {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: #4ade80;
+    display: flex; justify-content: space-around; align-items: flex-end;
+  }
+  .ground span { font-size: 1.8rem; line-height: 1; transform: translateY(-22px); }
+  .ground span:nth-child(3) { width: 70px; height: 8px; border-radius: 4px; background: #64748b; transform: translateY(-30px); }
+  .altimeter {
+    position: absolute; left: 10px; top: 10px; background: rgba(15,23,42,.55); color: #fff;
+    font-weight: 800; font-size: .85rem; padding: 4px 10px; border-radius: 999px; font-variant-numeric: tabular-nums;
+  }
   .mark { position: absolute; display: flex; align-items: center; gap: 6px; font-size: 2rem; line-height: 1; }
   .mark small { font-size: .75rem; font-weight: 800; color: #fff; background: rgba(15,23,42,.35); padding: 2px 8px; border-radius: 999px; }
   .mark.reached { animation: glow .8s ease-in-out 3; }
   @keyframes glow { 50% { transform: scale(1.3); filter: drop-shadow(0 0 12px #fde047); } }
-  .rocket { position: absolute; left: 50%; bottom: 6%; width: 64px; height: 96px; margin-left: -32px; transition: bottom 2.6s cubic-bezier(.55, 0, .25, 1); }
+  .rocket { position: absolute; left: 50%; bottom: 30px; width: 64px; height: 96px; margin-left: -32px; }
   .rocket .ship { position: absolute; left: 6px; top: 0; font-size: 50px; line-height: 1; transform: rotate(-45deg); }
   .rocket .flame {
     position: absolute; left: 50%; top: 56px; width: 18px; height: 34px; margin-left: -9px; opacity: 0; transform-origin: 50% 0;
@@ -464,13 +478,26 @@
 <!-- ===== Rocket launch ===== -->
 <div class="overlay" id="launch" hidden>
   <div class="launch-card">
-    <div class="sky">
-      <div class="mark" data-dest="4" style="bottom:86%; left:12%">🪐<small>Saturn</small></div>
-      <div class="mark" data-dest="3" style="bottom:72%; right:12%"><small>Moon</small>🌕</div>
-      <div class="mark" data-dest="2" style="bottom:50%; left:10%">🛰️<small>Space</small></div>
-      <div class="mark" data-dest="1" style="bottom:28%; right:8%"><small>Clouds</small>☁️☁️</div>
-      <div class="ground"></div>
+    <div class="sky" id="sky">                      <!-- the camera -->
+      <div class="world" id="world">              <!-- many screens tall; slides down as the rocket climbs -->
+        <div class="stars"></div>
+        <div class="deco" style="bottom:4%; left:14%">🐦</div>
+        <div class="deco" style="bottom:5%; right:18%">🐦</div>
+        <div class="deco" style="bottom:8%; left:20%">🎈</div>
+        <div class="deco" style="bottom:11%; right:10%">☁️</div>
+        <div class="mark" data-dest="1" style="bottom:14%; left:6%">☁️☁️<small>Clouds</small></div>
+        <div class="deco" style="bottom:17%; right:14%">☁️</div>
+        <div class="deco" style="bottom:22%; left:12%">✈️</div>
+        <div class="deco" style="bottom:28%; right:16%">☁️</div>
+        <div class="mark" data-dest="2" style="bottom:45%; right:6%"><small>Space</small>🛰️</div>
+        <div class="deco" style="bottom:57%; left:10%">☄️</div>
+        <div class="mark" data-dest="3" style="bottom:70%; left:6%">🌕<small>Moon</small></div>
+        <div class="deco" style="bottom:81%; right:12%">✨</div>
+        <div class="mark" data-dest="4" style="bottom:92%; right:6%"><small>Saturn</small>🪐</div>
+        <div class="ground"><span>🌳</span><span>🏠</span><span></span><span>🌲</span><span>🌳</span></div>
+      </div>
       <div class="rocket" id="rocket"><span class="ship">🚀</span><span class="flame"></span></div>
+      <div class="altimeter" id="altimeter" hidden></div>
       <div class="countdown" id="countdown"></div>
     </div>
     <div class="launch-msg" id="launchMsg"></div>
@@ -663,17 +690,19 @@ const soundBad     = () => { tone(392, 0, .18, 'triangle', .12); tone(311, .16, 
 const soundFanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, i === 3 ? .5 : .2, 'square', .06));
 const soundBeep    = hi => tone(hi ? 988 : 660, 0, hi ? .4 : .15, 'square', .06);
 const soundSticker = () => [1047, 1319, 1568].forEach((f, i) => tone(f, i * .08, .25, 'sine', .12));
-function soundWhoosh() {
+function soundWhoosh(secs = 2.6) {
   if (!audioCtx || IS_IOS) return;
   const t0 = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
   o.type = 'sawtooth';
   o.frequency.setValueAtTime(110, t0);
-  o.frequency.exponentialRampToValueAtTime(900, t0 + 2.4);
+  o.frequency.exponentialRampToValueAtTime(900, t0 + secs * .6);
+  o.frequency.exponentialRampToValueAtTime(300, t0 + secs);
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(0.05, t0 + 0.3);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.6);
+  g.gain.setValueAtTime(0.05, t0 + secs * .6);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + secs);
   o.connect(g).connect(audioCtx.destination);
-  o.start(t0); o.stop(t0 + 2.7);
+  o.start(t0); o.stop(t0 + secs + .1);
 }
 
 /* ======================= microphone / speech recognition ======================= */
@@ -1139,12 +1168,12 @@ function showBanner(text) {
 }
 
 /* ======================= rocket ======================= */
-const DESTS = [               // where the rocket gets to, by share of right answers
-  { name: 'a little hop', em: '🌱', h: 12 },
-  { name: 'the clouds', em: '☁️', h: 24 },
-  { name: 'outer space', em: '🛰️', h: 44 },
-  { name: 'the Moon', em: '🌕', h: 62 },
-  { name: 'Saturn', em: '🪐', h: 74 },
+const DESTS = [               // where the rocket gets to, by share of right answers; h = height in the world (%)
+  { name: 'a little hop', em: '🌱', h: 3 },
+  { name: 'the clouds', em: '☁️', h: 14 },
+  { name: 'outer space', em: '🛰️', h: 45 },
+  { name: 'the Moon', em: '🌕', h: 70 },
+  { name: 'Saturn', em: '🪐', h: 92 },
 ];
 function destFor(correct, total) {
   const f = total ? correct / total : 0;
@@ -1159,19 +1188,63 @@ function addFuel(n) {
 }
 
 let launchToken = 0, pendingOutcome = null;
+const GROUND = 30;                       // the rocket's resting height above the bottom of the world (px)
+
+/** Puts the rocket at `alt` px up in the world. The camera follows: the rocket rises on screen
+ *  until it reaches cruising height, after that the world slides down past it instead. */
+function placeRocket(alt) {
+  const cruise = $('sky').clientHeight * .4;
+  const rise = Math.min(alt - GROUND, cruise - GROUND);
+  $('rocket').style.bottom = (GROUND + rise) + 'px';
+  $('world').style.transform = `translateY(${alt - GROUND - rise}px)`;
+  const metres = Math.round((alt - GROUND) * 25);
+  $('altimeter').textContent = metres < 10000 ? `⬆ ${metres.toLocaleString()} m` : `⬆ ${(metres / 1000).toFixed(0)} km`;
+}
+
 function showLaunch(o) {
   const token = ++launchToken;
   pendingOutcome = o;
   $('game').hidden = true;
   $('launch').hidden = false;
-  const rocket = $('rocket'), cd = $('countdown');
+  const rocket = $('rocket'), cd = $('countdown'), world = $('world');
   rocket.classList.remove('flying');
-  rocket.style.transition = 'none'; rocket.style.bottom = '6%'; void rocket.offsetWidth; rocket.style.transition = '';
+  $('altimeter').hidden = true;
+  placeRocket(GROUND);
   document.querySelectorAll('.mark').forEach(m => m.classList.remove('reached'));
   $('launchMsg').textContent = `Rocket fuel: ${o.correct} of ${o.total}. Count down with me!`;
   $('toResults').hidden = true;
   const steps = ['3', '2', '1', 'Blast off!'];
   let i = 0;
+  const arrive = () => {
+    if (token !== launchToken) return;
+    const d = DESTS[o.destIndex];
+    const mark = document.querySelector(`.mark[data-dest="${o.destIndex}"]`);
+    if (mark) mark.classList.add('reached');
+    $('launchMsg').textContent = o.destIndex
+      ? `Your rocket reached ${d.name}! ${d.em}` : 'A little hop! Right answers make it fly higher 🌱';
+    if (o.destIndex >= 3) { burstAt(mark || rocket, 140); soundFanfare(); } else soundOk();
+    $('toResults').hidden = false;
+    $('toResults').focus();
+  };
+  const fly = () => {
+    // Fly so the destination ends up level with the rocket's nose.
+    const worldH = world.clientHeight;
+    const target = Math.max(GROUND + 40, worldH * DESTS[o.destIndex].h / 100 - 40);
+    const secs = 1.6 + 3.6 * (target / worldH);
+    rocket.classList.add('flying');
+    $('altimeter').hidden = false;
+    soundWhoosh(secs);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { placeRocket(target); arrive(); return; }
+    const t0 = performance.now();
+    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;   // slow lift-off, glide to a stop
+    const frame = now => {
+      if (token !== launchToken) return;
+      const t = Math.min(1, (now - t0) / (secs * 1000));
+      placeRocket(GROUND + ease(t) * (target - GROUND));
+      if (t < 1) requestAnimationFrame(frame); else arrive();
+    };
+    requestAnimationFrame(frame);
+  };
   const step = () => {
     if (token !== launchToken) return;
     if (i < steps.length) {
@@ -1183,20 +1256,7 @@ function showLaunch(o) {
       return;
     }
     cd.textContent = '';
-    const d = DESTS[o.destIndex];
-    rocket.classList.add('flying');
-    soundWhoosh();
-    rocket.style.bottom = d.h + '%';
-    setTimeout(() => {
-      if (token !== launchToken) return;
-      const mark = document.querySelector(`.mark[data-dest="${o.destIndex}"]`);
-      if (mark) mark.classList.add('reached');
-      $('launchMsg').textContent = o.destIndex
-        ? `Your rocket reached ${d.name}! ${d.em}` : 'A little hop! Right answers make it fly higher 🌱';
-      if (o.destIndex >= 3) { burstAt(mark || rocket, 140); soundFanfare(); } else soundOk();
-      $('toResults').hidden = false;
-      $('toResults').focus();
-    }, 2700);
+    fly();
   };
   setTimeout(step, 500);
 }

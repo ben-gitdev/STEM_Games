@@ -93,6 +93,12 @@
   .mic .heard { color: var(--muted); min-height: 1.4em; font-style: italic; }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,.6); } 100% { box-shadow: 0 0 0 14px rgba(239,68,68,0); } }
 
+  .micbtn {
+    font: inherit; font-weight: 800; font-size: 1.1rem; border: 0; border-radius: 999px;
+    padding: 12px 24px; margin-top: 6px; background: var(--blue); color: #fff; cursor: pointer;
+    box-shadow: 0 4px 0 #1d4ed8; touch-action: manipulation;
+  }
+  .micbtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #1d4ed8; }
   .typed { display: flex; justify-content: center; gap: 8px; margin-top: 10px; align-items: center; }
   .typed label { color: var(--muted); font-size: .9rem; }
   .typed input {
@@ -202,6 +208,7 @@
         <div class="mic" id="mic">
           <div class="status"><span class="dot"></span><span id="micText">Starting microphone…</span></div>
           <div class="heard" id="heard"></div>
+          <button type="button" class="micbtn" id="micBtn" hidden>🎤 Tap to talk</button>
         </div>
         <form class="typed" id="typedForm" autocomplete="off">
           <label for="typedIn">or type:</label>
@@ -293,37 +300,49 @@ const ONES = {
   zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
   ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
   seventeen: 17, eighteen: 18, nineteen: 19,
-  won: 1, ate: 8, fore: 4                      // common mis-hearings
+  won: 1, ate: 8, fore: 4, tree: 3, free: 3    // common mis-hearings (kids often say "tree")
 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const LONE_HOMOPHONES = { to: 2, too: 2, for: 4 }; // only trusted when it is the only word
 
-/** Returns every number found in a transcript, in order spoken ("twenty three" -> 23, "7" -> 7). */
+/** Returns every number found in a transcript, in order spoken ("twenty three" -> 23, "7" -> 7).
+ *  Mobile recognisers often split numbers ("20 3", "twenty 3"), so a tens value followed
+ *  directly by a single digit is merged into one number. */
 function parseSpoken(text) {
   const tokens = (text || '').toLowerCase().match(/\d+|[a-z]+/g) || [];
   if (tokens.length === 1 && tokens[0] in LONE_HOMOPHONES) return [LONE_HOMOPHONES[tokens[0]]];
 
   const out = [];
   let cur = 0, last = null;                    // last: null | 'ones' | 'tens' | 'hundred'
-  const flush = () => { if (last !== null) out.push(cur); cur = 0; last = null; };
+  let prevNum = false, groupAdj = false;       // was the previous token a number? did this group follow one?
+  const push = (v, adj) => {
+    const p = out.length ? out[out.length - 1] : null;
+    if (adj && p !== null && p >= 20 && p < 100 && p % 10 === 0 && v >= 1 && v <= 9) out[out.length - 1] = p + v;
+    else out.push(v);
+  };
+  const flush = () => { if (last !== null) push(cur, groupAdj); cur = 0; last = null; };
+  const begin = (v, kind) => { flush(); groupAdj = prevNum; cur = v; last = kind; };
 
   for (const t of tokens) {
-    if (/^\d+$/.test(t)) { flush(); out.push(parseInt(t, 10)); }
+    if (/^\d+$/.test(t)) { flush(); push(parseInt(t, 10), prevNum); prevNum = true; }
     else if (t === 'and' && last !== null) { /* "one hundred and five" */ }
     else if (t in ONES) {
       const v = ONES[t];
       if ((last === 'tens' && v > 0 && v < 10) || last === 'hundred') { cur += v; last = 'ones'; }
-      else { flush(); cur = v; last = 'ones'; }
+      else begin(v, 'ones');
+      prevNum = true;
     }
     else if (t in TENS) {
       if (last === 'hundred') { cur += TENS[t]; last = 'tens'; }
-      else { flush(); cur = TENS[t]; last = 'tens'; }
+      else begin(TENS[t], 'tens');
+      prevNum = true;
     }
     else if (t === 'hundred') {
       if (last === 'ones' && cur > 0 && cur < 10) { cur *= 100; last = 'hundred'; }
-      else { flush(); cur = 100; last = 'hundred'; }
+      else begin(100, 'hundred');
+      prevNum = true;
     }
-    else flush();
+    else { flush(); prevNum = false; }
   }
   flush();
   return out;
@@ -331,6 +350,8 @@ function parseSpoken(text) {
 const lastNumber = text => { const n = parseSpoken(text); return n.length ? n[n.length - 1] : null; };
 
 /* ======================= sound effects ======================= */
+// On iPhone/iPad, playing Web Audio switches the audio session and can silence the microphone, so no sounds there.
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let audioCtx = null;
 function tone(freq, start, dur, type = 'sine', vol = 0.15) {
   if (!audioCtx) return;
@@ -347,63 +368,114 @@ const soundBad = () => { tone(220, 0, .35, 'sawtooth', .1); };
 
 /* ======================= microphone / speech recognition ======================= */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, wantListen = false, micBlocked = false, listenToken = 0;
+let rec = null, wantListen = false, listening = false, listenToken = 0;
+let micBlocked = false;          // permission refused / no microphone / service unreachable
+let micEverWorked = false;       // the recogniser has started successfully at least once
+let gestureNeeded = IS_IOS;      // iOS only lets listening start from a tap
+let acceptTimer = 0;
 
 function setMic(text, off = false) {
   $('micText').textContent = text;
   $('mic').classList.toggle('off', off);
 }
+function showTap(show, label) {
+  $('micBtn').hidden = !show;
+  if (label) $('micBtn').textContent = label;
+}
+
+function teardownRec() {
+  listenToken++;                       // invalidate handlers of the old recogniser
+  clearTimeout(acceptTimer);
+  listening = false;
+  if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
+}
 
 function startListening() {
-  if (!SR || micBlocked) {
-    setMic(micBlocked ? 'Microphone not available – type your answer' : 'Speech not supported here – type your answer', true);
-    return;
-  }
+  teardownRec();
+  if (!SR) { setMic('Speech not supported here – type your answer', true); return; }
+  if (micBlocked) { setMic('Microphone not available – type your answer', true); showTap(true, '🎤 Try the microphone again'); return; }
   wantListen = true;
-  const token = ++listenToken;
+  const token = listenToken;
   const r = new SR();
   rec = r;
   r.lang = 'en-US';
-  r.continuous = false;
+  r.continuous = IS_IOS;               // iOS can't auto-restart, so keep one session open there
   r.interimResults = true;
   r.maxAlternatives = 3;
 
-  r.onstart = () => { if (token === listenToken) setMic('Listening… say your answer!'); };
+  r.onstart = () => {
+    if (token !== listenToken) return;
+    listening = true; micEverWorked = true;
+    showTap(false);
+    setMic('Listening… say your answer!');
+    ensureTimer();
+  };
 
   r.onresult = ev => {
     if (token !== listenToken || state !== 'asking') return;
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       const res = ev.results[i];
       const alts = Array.from(res, a => a.transcript);
-      $('heard').textContent = '“' + alts[0].trim() + '”';
-      if (!res.isFinal) continue;
-      // Judge only finished phrases. Any alternative matching counts as right
-      // (kids' voices are often mis-heard), otherwise judge by the best guess.
-      if (alts.some(t => lastNumber(t) === current.ans)) { finish('correct', current.ans); return; }
-      const said = lastNumber(alts[0]);
-      if (said !== null) { finish('wrong', said); return; }
-      $('heard').textContent = '“' + alts[0].trim() + '” – I need a number, try again!';
+      const heard = alts[0].trim();
+      $('heard').textContent = heard ? '“' + heard + '”' : '';
+      clearTimeout(acceptTimer);
+      if (res.isFinal) {
+        // Any alternative matching counts as right (kids' voices are often mis-heard);
+        // otherwise judge by the best guess.
+        if (alts.some(t => lastNumber(t) === current.ans)) { finish('correct', current.ans); return; }
+        const said = lastNumber(alts[0]);
+        if (said !== null) { finish('wrong', said); return; }
+        if (heard) $('heard').textContent = '“' + heard + '” – I need a number, try again!';
+      } else if (lastNumber(alts[0]) === current.ans) {
+        // Phones can take a second or two to "finalise" a phrase. If the right number has been
+        // heard and nothing newer arrives for a moment, accept it now instead of waiting.
+        const tail = (heard.toLowerCase().match(/[a-z]+$/) || [''])[0];
+        const wait = (tail in TENS || tail === 'hundred') ? 1400 : 750;   // "twenty" may become "twenty three"
+        acceptTimer = setTimeout(() => {
+          if (token === listenToken && state === 'asking') finish('correct', current.ans);
+        }, wait);
+      }
     }
   };
 
   r.onerror = e => {
     if (token !== listenToken) return;
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-      micBlocked = true; wantListen = false;
-      setMic('Microphone is blocked – allow it in the browser, or type your answer', true);
-    } else if (e.error === 'audio-capture') {
-      micBlocked = true; wantListen = false;
+    listening = false;
+    const err = e.error;
+    if (err === 'no-speech' || err === 'aborted') return;     // onend restarts
+    wantListen = false;
+    if (err === 'not-allowed' || err === 'service-not-allowed') {
+      if (micEverWorked) {                 // it worked before, so the browser just wants a tap
+        gestureNeeded = true;
+        setMic('Tap the microphone, then say your answer', true);
+        showTap(true, '🎤 Tap to talk');
+      } else {
+        micBlocked = true;
+        setMic('Microphone is blocked – allow it in the browser settings, or type your answer', true);
+        showTap(true, '🎤 Try again');
+      }
+    } else if (err === 'audio-capture') {
+      micBlocked = true;
       setMic('No microphone found – type your answer', true);
-    } else if (e.error === 'network') {
-      micBlocked = true; wantListen = false;
-      setMic('Speech service unreachable – type your answer', true);
+      showTap(true, '🎤 Try again');
+    } else {
+      setMic(err === 'network' ? 'Speech service not reachable – tap to retry, or type your answer'
+                               : `Microphone problem (${err}) – tap to retry, or type your answer`, true);
+      showTap(true, '🎤 Tap to talk');
     }
-    // 'no-speech' / 'aborted': just restart in onend
+    ensureTimer();
   };
 
   r.onend = () => {
-    if (token !== listenToken || !wantListen || state !== 'asking') return;
-    setTimeout(() => { if (token === listenToken && wantListen && state === 'asking') startListening(); }, 200);
+    if (token !== listenToken) return;
+    listening = false;
+    if (!wantListen || state !== 'asking') return;
+    if (gestureNeeded) {                   // can't restart without a tap
+      setMic('Tap the microphone, then say your answer', true);
+      showTap(true, '🎤 Tap to talk');
+      return;
+    }
+    setTimeout(() => { if (token === listenToken && wantListen && state === 'asking') startListening(); }, 150);
   };
 
   try { r.start(); } catch (e) { /* already started */ }
@@ -411,21 +483,24 @@ function startListening() {
 
 function stopListening() {
   wantListen = false;
-  listenToken++;                       // invalidate handlers of the old recogniser
-  if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
+  teardownRec();
+  showTap(false);
 }
 
-/** Ask for mic permission up-front (inside the Start click) so the question timer isn't running during the prompt. */
-async function primeMicrophone() {
-  micBlocked = false;
-  if (!SR) return;
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-      s.getTracks().forEach(t => t.stop());
-    } catch (e) { micBlocked = true; }
-  }
-}
+$('micBtn').addEventListener('click', () => {
+  if (state !== 'asking') return;
+  micBlocked = false;                      // a tap is also a retry
+  setMic('Getting the microphone ready…');
+  showTap(false);
+  startListening();
+});
+
+// Coming back to the page (e.g. after switching apps) – phones stop the recogniser in the background.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || state !== 'asking' || listening || !SR) return;
+  if (gestureNeeded || micBlocked) { showTap(true, '🎤 Tap to talk'); setMic('Tap the microphone, then say your answer', true); }
+  else startListening();
+});
 
 /* ======================= countdown ======================= */
 const CIRC = 2 * Math.PI * 52;
@@ -449,7 +524,18 @@ function startTimer() {
   };
   rafId = requestAnimationFrame(tick);
 }
-function stopTimer() { cancelAnimationFrame(rafId); }
+function stopTimer() { cancelAnimationFrame(rafId); clearTimeout(readyFallback); }
+
+// The countdown only starts once the microphone is really listening (permission prompts and
+// slow phones could otherwise eat the kid's time). A fallback starts it anyway after a moment.
+let timerStarted = false, readyFallback = 0;
+function ensureTimer() {
+  if (state !== 'asking' || timerStarted) return;
+  timerStarted = true;
+  clearTimeout(readyFallback);
+  questionStart = performance.now();
+  startTimer();
+}
 
 /* ======================= game flow ======================= */
 let state = 'idle';            // 'idle' | 'asking' | 'done'
@@ -472,11 +558,14 @@ function nextQuestion() {
   $('askArea').hidden = false;
   $('heard').textContent = '';
   $('typedIn').value = '';
-  setMic('Starting microphone…');
+  setMic('Getting the microphone ready…');
+  showTap(false);
   drawRing(1, settings.time);
+  timerStarted = false;
   questionStart = performance.now();
-  startTimer();
   startListening();
+  if (!SR || micBlocked) ensureTimer();
+  else readyFallback = setTimeout(ensureTimer, micEverWorked ? 2500 : 8000);
 }
 
 function finish(result, said) {
@@ -502,9 +591,15 @@ function finish(result, said) {
     score++; streak++;
     $('fbTitle').textContent = '🎉 Correct! Great job!';
     $('fbDetail').textContent = '';
-    $('next').hidden = true;
     soundOk();
-    advanceTimer = setTimeout(nextQuestion, 1400);
+    if (gestureNeeded && !lastOne) {       // the Next tap also lets the browser start listening
+      $('next').hidden = false;
+      $('next').textContent = 'Next ➜';
+      $('next').focus();
+    } else {
+      $('next').hidden = true;
+      advanceTimer = setTimeout(nextQuestion, 1400);
+    }
   } else {
     streak = 0;
     $('fbTitle').textContent = result === 'timeout' ? "⏰ Time's up!" : '🤔 Not quite!';
@@ -568,6 +663,7 @@ function showSummary() {
 }
 
 function startRound() {
+  micBlocked = false;
   score = 0; streak = 0; current = null; results = []; renderStats();
   $('setup').hidden = true;
   $('summary').hidden = true;
@@ -587,16 +683,15 @@ function showSetup() {
 $('back').addEventListener('click', showSetup);
 $('sumSettings').addEventListener('click', showSetup);
 
-$('start').addEventListener('click', async () => {
+$('start').addEventListener('click', () => {
   readSettingsFromForm();
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-  } catch (e) {}
-  $('start').disabled = true;
-  await primeMicrophone();
-  $('start').disabled = false;
-  startRound();
+  if (!IS_IOS) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  startRound();            // starts listening right inside the tap, as phones require
 });
 
 // first-run notes
@@ -609,7 +704,7 @@ $('start').addEventListener('click', async () => {
   } else if (location.protocol === 'file:') {
     note.textContent = 'Tip: for the microphone to work smoothly, open this page from https:// or http://localhost.';
   } else {
-    note.textContent = 'The browser will ask to use your microphone — please tap “Allow”.';
+    note.textContent = 'The browser will ask to use your microphone — please tap “Allow”. If listening ever stops, tap the 🎤 button.';
   }
 })();
 </script>

@@ -1260,6 +1260,9 @@ function showBanner(text) {
   const el = document.createElement('div');
   el.className = 'banner';
   el.textContent = text;
+  // Centre it a little below the problem, so Ollie and the answer stay visible.
+  const r = $('problem').getBoundingClientRect();
+  if (r.height) el.style.top = Math.min(innerHeight - 60, r.bottom + 64) + 'px';
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 1800);
 }

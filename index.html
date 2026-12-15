@@ -128,6 +128,7 @@
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
   #loading .linkbtn { background: #f1f5f9; margin: 10px 0 16px; }
   .seg input:disabled + span { opacity: .45; cursor: not-allowed; }
+  .linkbtn.small-link { background: none; color: var(--muted); font-weight: 600; font-size: .85rem; text-decoration: underline; padding: 6px 0; text-align: left; }
 
   /* ---------- round summary ---------- */
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
@@ -370,6 +371,7 @@
         <label><input type="radio" name="engine" value="browser"><span>🌐 Browser speech<small>the browser’s own service</small></span></label>
       </div>
       <p class="note" id="engineNote" style="text-align:left; margin-top:8px"></p>
+      <button class="linkbtn small-link" id="removeModel" type="button" hidden>🗑️ Remove the number listener from this device (frees about 70 MB)</button>
     </fieldset>
 
     <button class="big" id="start">Start!</button>
@@ -575,6 +577,7 @@ function selectedEngine() {
 }
 function updateEngineNote() {
   const note = $('engineNote');
+  if (VOSK_OK) voskStored().then(has => { $('removeModel').hidden = !has; });
   if (!VOSK_OK && !SR) { note.textContent = 'This browser can’t listen to speech – you can type the answers.'; return; }
   if (selectedEngine() === 'vosk') {
     note.textContent = voskCached()
@@ -898,7 +901,7 @@ document.addEventListener('visibilitychange', () => {
 // than general dictation. The model is downloaded once and kept in the browser's storage.
 const MODEL_URL = new URL('models/vosk-model-small-en-us-0.15.tar.gz', location.href).href;
 const CACHE_FLAG = 'mathwhiz.voskCached';
-const vosk = { model: null, loading: null, stream: null, source: null, node: null, rec: null };
+const vosk = { model: null, loading: null, instance: null, abort: null, stream: null, source: null, node: null, rec: null };
 let voskProgress = () => {};
 
 function voskCached() { try { return localStorage.getItem(CACHE_FLAG) === MODEL_URL; } catch (e) { return false; } }
@@ -916,21 +919,97 @@ function loadScript(src) {
 function loadVosk() {
   if (vosk.loading) return vosk.loading;
   vosk.loading = (window.Vosk ? Promise.resolve() : loadScript('vendor/vosk.js'))
+    .then(cleanOldModels)
     .then(() => new Promise((resolve, reject) => {
       const model = new Vosk.Model(MODEL_URL, -1);
+      vosk.instance = model;
+      vosk.abort = reject;
       model.on('progress', m => voskProgress(m));
       model.on('load', m => m.result ? resolve(model) : reject(new Error('The speech model did not load')));
       model.on('error', m => reject(new Error(m.error || 'The speech model did not load')));
     }))
     .then(model => {
       vosk.model = model;
+      vosk.abort = null;
       try { localStorage.setItem(CACHE_FLAG, MODEL_URL); } catch (e) {}
       updateEngineNote();
       return model;
     })
-    .catch(err => { vosk.loading = null; throw err; });
+    .catch(err => { vosk.loading = null; vosk.abort = null; throw err; });
   return vosk.loading;
 }
+
+/* ---------- the stored model: find it, clean up old versions, remove it ---------- */
+// vosk-browser keeps unpacked models in the IndexedDB database "/vosk", one folder per model URL.
+const VOSK_DB = '/vosk';
+const MODEL_DIR = '/vosk/' + MODEL_URL.replace(/[\W]/g, '_');     // the same naming vosk-browser uses
+
+async function voskStored() {
+  if (indexedDB.databases) {
+    try { return (await indexedDB.databases()).some(d => d.name === VOSK_DB); } catch (e) {}
+  }
+  return voskCached();
+}
+
+/** Deletes any model other than the current one (e.g. left over after an update of the game). */
+async function cleanOldModels() {
+  if (!(await voskStored())) return;
+  await new Promise(resolve => {
+    const req = indexedDB.open(VOSK_DB);
+    req.onupgradeneeded = () => req.transaction.abort();          // it didn't exist: don't create it
+    req.onerror = () => resolve();
+    req.onsuccess = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('FILE_DATA')) { db.close(); resolve(); return; }
+      const tx = db.transaction('FILE_DATA', 'readwrite'), store = tx.objectStore('FILE_DATA');
+      store.getAllKeys().onsuccess = e => {
+        for (const key of e.target.result) {
+          if (typeof key === 'string' && key.startsWith('/vosk/') && key !== MODEL_DIR && !key.startsWith(MODEL_DIR + '/')) {
+            store.delete(key);
+          }
+        }
+      };
+      tx.oncomplete = tx.onerror = tx.onabort = () => { db.close(); resolve(); };
+    };
+  });
+}
+
+/** Stops the listener and deletes the stored model. Resolves true once it is gone. */
+function removeVoskModel() {
+  voskCloseMic();
+  if (vosk.instance) { try { vosk.instance.terminate(); } catch (e) {} }
+  if (vosk.abort) vosk.abort(new Error('The number listener was removed'));
+  vosk.instance = vosk.model = vosk.loading = vosk.abort = null;
+  try { localStorage.removeItem(CACHE_FLAG); } catch (e) {}
+  return new Promise(resolve => {
+    let done = false;
+    const end = ok => { if (!done) { done = true; resolve(ok); } };
+    const req = indexedDB.deleteDatabase(VOSK_DB);
+    req.onsuccess = () => end(true);
+    req.onerror = () => end(false);
+    // (onblocked: it waits for the stopped listener to let go of the database, then finishes)
+    setTimeout(() => end(false), 5000);
+  });
+}
+
+$('removeModel').addEventListener('click', async () => {
+  if (!confirm('Remove the number listener from this device?\n\nThis frees about 70 MB. If you choose it again later, it downloads again (40 MB).')) return;
+  const btn = $('removeModel');
+  btn.disabled = true;
+  btn.textContent = 'Removing…';
+  const ok = await removeVoskModel();
+  if (SR) {                                    // switch to the browser's speech so it isn't downloaded again
+    document.querySelector('input[name=engine][value="browser"]').checked = true;
+    settings.engine = 'browser';
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) {}
+  }
+  updateEngineNote();
+  btn.disabled = false;
+  btn.textContent = '🗑️ Remove the number listener from this device (frees about 70 MB)';
+  btn.hidden = true;
+  $('engineNote').textContent = (ok ? 'Removed ✓ ' : 'It will be fully removed the next time this page is opened. ') +
+    (SR ? 'Now using the browser’s speech. ' : '') + $('engineNote').textContent;
+});
 
 /** Opens the microphone and streams it to the recogniser for the whole round. */
 async function voskOpenMic() {

@@ -117,6 +117,15 @@
   .feedback .detail { font-size: 1.2rem; margin: 4px 0 12px; }
   .feedback button.big { max-width: 260px; }
   @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  /* ---------- loading the offline listener ---------- */
+  .load-title { font-size: 1.4rem; font-weight: 900; margin: 18px 0 0; }
+  .progress { height: 14px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 16px 0 8px; position: relative; }
+  #loadBar { height: 100%; width: 0; background: var(--blue); border-radius: 999px; transition: width .2s; }
+  .progress.indeterminate #loadBar { width: 35%; animation: slide 1.2s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+  #loading .linkbtn { background: #f1f5f9; margin: 10px 0 16px; }
+  .seg input:disabled + span { opacity: .45; cursor: not-allowed; }
+
   /* ---------- round summary ---------- */
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
   .stat { background: #f1f5f9; border-radius: 18px; padding: 12px 8px; text-align: center; }
@@ -179,6 +188,15 @@
       </div>
     </fieldset>
 
+    <fieldset>
+      <legend>How should I listen?</legend>
+      <div class="seg">
+        <label><input type="radio" name="engine" value="vosk"><span>🎯 Number listener<small>offline · best for numbers</small></span></label>
+        <label><input type="radio" name="engine" value="browser"><span>🌐 Browser speech<small>the browser’s own service</small></span></label>
+      </div>
+      <p class="note" id="engineNote" style="text-align:left; margin-top:8px"></p>
+    </fieldset>
+
     <button class="big" id="start">Start!</button>
     <p class="note" id="supportNote"></p>
   </section>
@@ -194,6 +212,15 @@
     </div>
 
     <div class="card game-card">
+      <div id="loading" hidden>
+        <div class="load-title">🎧 Getting the number listener ready…</div>
+        <div class="progress indeterminate" id="loadProgress"><div id="loadBar"></div></div>
+        <p class="note" id="loadText" style="margin-top:0">Starting…</p>
+        <p class="note">If the browser asks to use the microphone, tap “Allow”.</p>
+        <button class="linkbtn" id="skipVosk" type="button">Use the browser’s speech instead</button>
+      </div>
+
+      <div id="play">
       <div id="problem" aria-live="polite">–</div>
 
       <div class="ring" aria-hidden="true">
@@ -222,6 +249,7 @@
         <div class="detail" id="fbDetail"></div>
         <button class="big" id="next">Next ➜</button>
       </div>
+      </div><!-- #play -->
     </div>
   </section>
 
@@ -257,8 +285,16 @@ const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
 const LEVEL_MAX = { 1: 10, 2: 20, 3: 50, 4: 100 };
 const STORE_KEY = 'mathwhiz.settings';
 
-const settings = { op: 'add', level: '1', time: 15, count: 10 };
+// What this browser can do
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;          // browser speech service
+const VOSK_OK = !!(window.WebAssembly && window.Worker && window.indexedDB &&     // offline number listener
+  navigator.mediaDevices && navigator.mediaDevices.getUserMedia &&
+  (window.AudioContext || window.webkitAudioContext)) && location.protocol !== 'file:';
+
+const settings = { op: 'add', level: '1', time: 15, count: 10, engine: 'vosk' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) {}
+if (settings.engine === 'vosk' && !VOSK_OK) settings.engine = 'browser';
+if (settings.engine === 'browser' && !SR && VOSK_OK) settings.engine = 'vosk';
 
 function applySettingsToForm() {
   document.querySelector(`input[name=op][value="${settings.op}"]`).checked = true;
@@ -267,14 +303,40 @@ function applySettingsToForm() {
   $('timeOut').textContent = settings.time + ' seconds';
   $('count').value = settings.count;
   $('countOut').textContent = settings.count + ' questions';
+  document.querySelector('input[name=engine][value="vosk"]').disabled = !VOSK_OK;
+  document.querySelector('input[name=engine][value="browser"]').disabled = !SR;
+  const eng = document.querySelector(`input[name=engine][value="${settings.engine}"]`);
+  if (eng) eng.checked = true;
+  updateEngineNote();
+}
+function selectedEngine() {
+  const el = document.querySelector('input[name=engine]:checked');
+  return el ? el.value : 'browser';
+}
+function updateEngineNote() {
+  const note = $('engineNote');
+  if (!VOSK_OK && !SR) { note.textContent = 'This browser can’t listen to speech – you can type the answers.'; return; }
+  if (selectedEngine() === 'vosk') {
+    note.textContent = voskCached()
+      ? 'Ready to use. It runs on this device, so nothing your child says leaves it.'
+      : 'The first time, it downloads a 40 MB listener (best on Wi-Fi). After that it works offline, and nothing your child says leaves this device.';
+  } else {
+    note.textContent = 'Uses the speech service of your browser (Google, Apple or Microsoft) and needs internet.' +
+      (VOSK_OK ? '' : ' The number listener isn’t available in this browser.');
+  }
 }
 function readSettingsFromForm() {
   settings.op = document.querySelector('input[name=op]:checked').value;
   settings.level = document.querySelector('input[name=level]:checked').value;
   settings.time = parseInt($('time').value, 10);
   settings.count = parseInt($('count').value, 10);
+  settings.engine = selectedEngine();
   try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) {}
 }
+document.querySelectorAll('input[name=engine]').forEach(el => el.addEventListener('change', () => {
+  updateEngineNote();
+  if (selectedEngine() === 'vosk' && voskCached()) loadVosk().catch(() => {});   // warm up from the device cache
+}));
 $('count').addEventListener('input', () => { $('countOut').textContent = $('count').value + ' questions'; });
 $('time').addEventListener('input', () => { $('timeOut').textContent = $('time').value + ' seconds'; });
 
@@ -362,8 +424,15 @@ const lastNumber = text => { const n = parseSpoken(text); return n.length ? n[n.
 // On iPhone/iPad, playing Web Audio switches the audio session and can silence the microphone, so no sounds there.
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let audioCtx = null;
+function ensureAudioCtx() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+  } catch (e) {}
+  return audioCtx;
+}
 function tone(freq, start, dur, type = 'sine', vol = 0.15) {
-  if (!audioCtx) return;
+  if (!audioCtx || IS_IOS) return;
   const t0 = audioCtx.currentTime + start;
   const o = audioCtx.createOscillator(), g = audioCtx.createGain();
   o.type = type; o.frequency.value = freq;
@@ -376,12 +445,41 @@ const soundOk  = () => { tone(660, 0, .15); tone(880, .12, .25); };
 const soundBad = () => { tone(220, 0, .35, 'sawtooth', .1); };
 
 /* ======================= microphone / speech recognition ======================= */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, wantListen = false, listening = false, listenToken = 0;
 let micBlocked = false;          // permission refused / no microphone / service unreachable
 let micEverWorked = false;       // the recogniser has started successfully at least once
 let gestureNeeded = IS_IOS;      // iOS only lets listening start from a tap
-let acceptTimer = 0;
+let acceptTimer = 0, lastPartial = '';
+let activeEngine = 'none';       // 'vosk' | 'browser' | 'none' (typing only) for the current round
+
+/** Shared by both listeners: judge what was heard. `alts` are alternative transcripts, best first. */
+function onHeard(token, alts, isFinal) {
+  if (token !== listenToken || state !== 'asking') return;
+  const heard = (alts[0] || '').trim();
+  if (!isFinal) {
+    if (heard === lastPartial) return;       // the offline listener repeats unchanged partials
+    lastPartial = heard;
+  } else lastPartial = '';
+  if (heard) $('heard').textContent = '“' + heard + '”';
+  clearTimeout(acceptTimer);
+  if (isFinal) {
+    if (!alts.some(a => a.trim())) { $('heard').textContent = ''; return; }   // only noise
+    // Any alternative matching counts as right (kids' voices are often mis-heard);
+    // otherwise judge by the best guess.
+    if (alts.some(t => matchesAnswer(lastNumber(t), current.ans))) { finish('correct', current.ans); return; }
+    const said = lastNumber(alts[0]);
+    if (said !== null) { finish('wrong', said); return; }
+    $('heard').textContent = '“' + heard + '” – I need a number, try again!';
+  } else if (matchesAnswer(lastNumber(heard), current.ans)) {
+    // Recognisers can take a second to "finalise" a phrase. If the right number has been
+    // heard and nothing newer arrives for a moment, accept it now instead of waiting.
+    const tail = (heard.toLowerCase().match(/[a-z]+$/) || [''])[0];
+    const wait = (tail in TENS || tail === 'hundred') ? 1400 : 750;   // "twenty" may become "twenty three"
+    acceptTimer = setTimeout(() => {
+      if (token === listenToken && state === 'asking') finish('correct', current.ans);
+    }, wait);
+  }
+}
 
 function setMic(text, off = false) {
   $('micText').textContent = text;
@@ -401,6 +499,9 @@ function teardownRec() {
 
 function startListening() {
   teardownRec();
+  lastPartial = '';
+  if (activeEngine === 'vosk') { voskStartQuestion(); return; }
+  if (activeEngine === 'none') { setMic(micBlocked ? 'Microphone not available – type your answer' : 'Type your answer below', true); return; }
   if (!SR) { setMic('Speech not supported here – type your answer', true); return; }
   if (micBlocked) { setMic('Microphone not available – type your answer', true); showTap(true, '🎤 Try the microphone again'); return; }
   wantListen = true;
@@ -421,29 +522,10 @@ function startListening() {
   };
 
   r.onresult = ev => {
-    if (token !== listenToken || state !== 'asking') return;
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      if (token !== listenToken || state !== 'asking') return;
       const res = ev.results[i];
-      const alts = Array.from(res, a => a.transcript);
-      const heard = alts[0].trim();
-      $('heard').textContent = heard ? '“' + heard + '”' : '';
-      clearTimeout(acceptTimer);
-      if (res.isFinal) {
-        // Any alternative matching counts as right (kids' voices are often mis-heard);
-        // otherwise judge by the best guess.
-        if (alts.some(t => matchesAnswer(lastNumber(t), current.ans))) { finish('correct', current.ans); return; }
-        const said = lastNumber(alts[0]);
-        if (said !== null) { finish('wrong', said); return; }
-        if (heard) $('heard').textContent = '“' + heard + '” – I need a number, try again!';
-      } else if (matchesAnswer(lastNumber(alts[0]), current.ans)) {
-        // Phones can take a second or two to "finalise" a phrase. If the right number has been
-        // heard and nothing newer arrives for a moment, accept it now instead of waiting.
-        const tail = (heard.toLowerCase().match(/[a-z]+$/) || [''])[0];
-        const wait = (tail in TENS || tail === 'hundred') ? 1400 : 750;   // "twenty" may become "twenty three"
-        acceptTimer = setTimeout(() => {
-          if (token === listenToken && state === 'asking') finish('correct', current.ans);
-        }, wait);
-      }
+      onHeard(token, Array.from(res, a => a.transcript), res.isFinal);
     }
   };
 
@@ -493,11 +575,19 @@ function startListening() {
 function stopListening() {
   wantListen = false;
   teardownRec();
+  voskStopQuestion();
   showTap(false);
 }
 
 $('micBtn').addEventListener('click', () => {
   if (state !== 'asking') return;
+  if (activeEngine === 'vosk') {          // turn the offline listener's microphone back on
+    ensureAudioCtx();
+    setMic('Getting the microphone ready…');
+    showTap(false);
+    voskOpenMic().then(() => { if (state === 'asking') voskStartQuestion(); }).catch(voskMicTrouble);
+    return;
+  }
   micBlocked = false;                      // a tap is also a retry
   setMic('Getting the microphone ready…');
   showTap(false);
@@ -506,10 +596,178 @@ $('micBtn').addEventListener('click', () => {
 
 // Coming back to the page (e.g. after switching apps) – phones stop the recogniser in the background.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || state !== 'asking' || listening || !SR) return;
+  if (document.hidden || state !== 'asking') return;
+  if (activeEngine === 'vosk') {
+    ensureAudioCtx();
+    setTimeout(() => {
+      const live = vosk.stream && vosk.stream.getAudioTracks().some(t => t.readyState === 'live');
+      if (state === 'asking' && (!live || !audioCtx || audioCtx.state !== 'running')) {
+        setMic('Tap to turn the microphone back on', true);
+        showTap(true, '🎤 Turn microphone on');
+      }
+    }, 400);
+    return;
+  }
+  if (listening || !SR || activeEngine !== 'browser') return;
   if (gestureNeeded || micBlocked) { showTap(true, '🎤 Tap to talk'); setMic('Tap the microphone, then say your answer', true); }
   else startListening();
 });
+
+/* ======================= offline number listener (Vosk) ======================= */
+// Vosk (https://alphacephei.com/vosk) runs a small speech model inside the page (WebAssembly).
+// It is told to expect only number words, which makes it far more reliable for this game
+// than general dictation. The model is downloaded once and kept in the browser's storage.
+const MODEL_URL = new URL('models/vosk-model-small-en-us-0.15.tar.gz', location.href).href;
+const CACHE_FLAG = 'mathwhiz.voskCached';
+const vosk = { model: null, loading: null, stream: null, source: null, node: null, rec: null };
+let voskProgress = () => {};
+
+function voskCached() { try { return localStorage.getItem(CACHE_FLAG) === MODEL_URL; } catch (e) { return false; } }
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = src;
+    el.onload = resolve;
+    el.onerror = () => reject(new Error('Could not load ' + src));
+    document.head.appendChild(el);
+  });
+}
+
+function loadVosk() {
+  if (vosk.loading) return vosk.loading;
+  vosk.loading = (window.Vosk ? Promise.resolve() : loadScript('vendor/vosk.js'))
+    .then(() => new Promise((resolve, reject) => {
+      const model = new Vosk.Model(MODEL_URL, -1);
+      model.on('progress', m => voskProgress(m));
+      model.on('load', m => m.result ? resolve(model) : reject(new Error('The speech model did not load')));
+      model.on('error', m => reject(new Error(m.error || 'The speech model did not load')));
+    }))
+    .then(model => {
+      vosk.model = model;
+      try { localStorage.setItem(CACHE_FLAG, MODEL_URL); } catch (e) {}
+      updateEngineNote();
+      return model;
+    })
+    .catch(err => { vosk.loading = null; throw err; });
+  return vosk.loading;
+}
+
+/** Opens the microphone and streams it to the recogniser for the whole round. */
+async function voskOpenMic() {
+  if (vosk.stream && vosk.stream.getAudioTracks().some(t => t.readyState === 'live') && vosk.node) return;
+  voskCloseMic();
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+  });
+  if (vosk.stream) stream.getTracks().forEach(t => t.stop());   // a parallel call got there first
+  if (vosk.stream) return;
+  const ctx = ensureAudioCtx();
+  vosk.stream = stream;
+  vosk.source = ctx.createMediaStreamSource(stream);
+  vosk.node = ctx.createScriptProcessor(4096, 1, 1);
+  vosk.node.onaudioprocess = e => {
+    if (vosk.rec && state === 'asking') { try { vosk.rec.acceptWaveform(e.inputBuffer); } catch (err) {} }
+  };
+  vosk.source.connect(vosk.node);
+  vosk.node.connect(ctx.destination);             // (outputs silence; needed for the node to run)
+  stream.getAudioTracks().forEach(t => t.addEventListener('ended', () => {
+    if (state === 'asking' && activeEngine === 'vosk') {
+      setMic('The microphone stopped – tap to turn it back on', true);
+      showTap(true, '🎤 Turn microphone on');
+    }
+  }));
+}
+
+function voskCloseMic() {
+  voskStopQuestion();
+  if (vosk.node) { vosk.node.onaudioprocess = null; try { vosk.node.disconnect(); } catch (e) {} vosk.node = null; }
+  if (vosk.source) { try { vosk.source.disconnect(); } catch (e) {} vosk.source = null; }
+  if (vosk.stream) { vosk.stream.getTracks().forEach(t => t.stop()); vosk.stream = null; }
+}
+
+const NUM_ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven',
+  'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const NUM_TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+function numberWords(n) {
+  if (n < 20) return NUM_ONES[n];
+  if (n < 100) return NUM_TENS[Math.floor(n / 10) - 2] + (n % 10 ? ' ' + NUM_ONES[n % 10] : '');
+  return 'one hundred';
+}
+/** The only things the listener may hear: the numbers that fit this level (plus "[unk]" for anything else). */
+function grammarFor(level) {
+  const top = Math.min(100, LEVEL_MAX[level] + 10);
+  const phrases = [];
+  for (let n = 0; n <= top; n++) phrases.push(numberWords(n));
+  phrases.push('[unk]');
+  return JSON.stringify(phrases);
+}
+
+const cleanVosk = t => (t || '').replace(/\[unk\]/g, ' ').replace(/\s+/g, ' ').trim();
+
+function voskStartQuestion() {
+  voskStopQuestion();
+  const live = vosk.stream && vosk.stream.getAudioTracks().some(t => t.readyState === 'live');
+  if (!vosk.model || !live) {
+    setMic('The microphone is off – tap to turn it on', true);
+    showTap(true, '🎤 Turn microphone on');
+    return;
+  }
+  const token = ++listenToken;
+  const r = new vosk.model.KaldiRecognizer(audioCtx.sampleRate, grammarFor(settings.level));
+  r.on('partialresult', m => onHeard(token, [cleanVosk(m && m.result && m.result.partial)], false));
+  r.on('result', m => onHeard(token, [cleanVosk(m && m.result && m.result.text)], true));
+  vosk.rec = r;
+  if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+  setMic('Listening… say your answer!');
+  showTap(false);
+}
+
+function voskStopQuestion() {
+  if (vosk.rec) { try { vosk.rec.remove(); } catch (e) {} vosk.rec = null; }
+}
+
+function voskMicTrouble(err) {
+  const name = err && err.name;
+  setMic(name === 'NotAllowedError' || name === 'SecurityError'
+    ? 'Microphone is blocked – allow it in the browser settings, or type your answer'
+    : name === 'NotFoundError' ? 'No microphone found – type your answer'
+    : 'Microphone problem – tap to retry, or type your answer', true);
+  showTap(true, '🎤 Try again');
+}
+
+/* ---------- loading screen ---------- */
+function showLoading() {
+  $('play').hidden = true;
+  $('loading').hidden = false;
+  $('loadProgress').classList.add('indeterminate');
+  $('loadBar').style.width = '';
+  $('loadText').textContent = 'Starting…';
+  $('skipVosk').hidden = !SR;
+  voskProgress = m => {
+    if (!m) return;
+    if (m.stage === 'download') {
+      const mb = x => (x / 1048576).toFixed(1);
+      if (m.total) {
+        $('loadProgress').classList.remove('indeterminate');
+        $('loadBar').style.width = Math.min(100, 100 * m.loaded / m.total).toFixed(1) + '%';
+        $('loadText').textContent = `Downloading ${mb(m.loaded)} of ${mb(m.total)} MB – only the first time`;
+      } else {
+        $('loadText').textContent = `Downloading… ${mb(m.loaded)} MB – only the first time`;
+      }
+    } else if (m.stage === 'unpack') {
+      $('loadProgress').classList.add('indeterminate');
+      $('loadText').textContent = 'Unpacking…';
+    } else if (m.stage === 'cached') {
+      $('loadText').textContent = 'Loading from this device…';
+    }
+  };
+}
+function hideLoading() {
+  voskProgress = () => {};
+  $('loading').hidden = true;
+  $('play').hidden = false;
+}
 
 /* ======================= countdown ======================= */
 const CIRC = 2 * Math.PI * 52;
@@ -573,7 +831,7 @@ function nextQuestion() {
   timerStarted = false;
   questionStart = performance.now();
   startListening();
-  if (!SR || micBlocked) ensureTimer();
+  if (activeEngine !== 'browser' || micBlocked) ensureTimer();
   else readyFallback = setTimeout(ensureTimer, micEverWorked ? 2500 : 8000);
 }
 
@@ -601,7 +859,7 @@ function finish(result, said) {
     $('fbTitle').textContent = '🎉 Correct! Great job!';
     $('fbDetail').textContent = '';
     soundOk();
-    if (gestureNeeded && !lastOne) {       // the Next tap also lets the browser start listening
+    if (activeEngine === 'browser' && gestureNeeded && !lastOne) {       // the Next tap also lets the browser start listening
       $('next').hidden = false;
       $('next').textContent = 'Next ➜';
       $('next').focus();
@@ -638,6 +896,7 @@ const fmtSec = ms => (ms / 1000).toFixed(1) + ' s';
 
 function showSummary() {
   state = 'idle';
+  voskCloseMic();
   $('game').hidden = true;
   $('summary').hidden = false;
 
@@ -671,18 +930,66 @@ function showSummary() {
   $('again').focus();
 }
 
+let roundToken = 0;
 function startRound() {
+  const round = ++roundToken;
   micBlocked = false;
   score = 0; streak = 0; current = null; results = []; renderStats();
   $('setup').hidden = true;
   $('summary').hidden = true;
   $('game').hidden = false;
-  nextQuestion();
+  activeEngine = settings.engine === 'vosk' && VOSK_OK ? 'vosk' : SR ? 'browser' : 'none';
+  // Audio must be switched on inside the tap. On iOS it is only used for the offline listener,
+  // because Web Audio there can silence the browser's own speech service.
+  if (activeEngine === 'vosk' || !IS_IOS) ensureAudioCtx();
+  if (activeEngine !== 'vosk') { hideLoading(); nextQuestion(); return; }
+
+  // Offline listener: ask for the microphone (inside the tap) while the model loads.
+  state = 'preparing';
+  const mic = voskOpenMic();
+  const model = loadVosk();
+  if (!vosk.model) showLoading();
+  Promise.all([mic, model]).then(() => {
+    if (round !== roundToken) return;
+    hideLoading();
+    nextQuestion();
+  }).catch(err => {
+    if (round !== roundToken) return;
+    hideLoading();
+    voskCloseMic();
+    const name = err && err.name;
+    let notice;
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      micBlocked = true; activeEngine = 'none';
+      notice = 'Microphone is blocked – allow it in the browser settings, or type your answers';
+    } else if (name === 'NotFoundError') {
+      micBlocked = true; activeEngine = 'none';
+      notice = 'No microphone found – type your answers';
+    } else {
+      activeEngine = SR ? 'browser' : 'none';
+      notice = 'Couldn’t load the number listener' + (SR ? ' – using the browser’s speech instead' : ' – type your answers');
+    }
+    nextQuestion();
+    if (activeEngine === 'none') setMic(notice, true); else $('heard').textContent = notice;
+  });
 }
+
+$('skipVosk').addEventListener('click', () => {    // a tap, so the browser engine may start listening
+  if (state !== 'preparing') return;
+  ++roundToken;
+  voskCloseMic();
+  activeEngine = SR ? 'browser' : 'none';
+  hideLoading();
+  nextQuestion();
+});
 $('again').addEventListener('click', startRound);
 
 function showSetup() {
+  ++roundToken;
   clearTimeout(advanceTimer);
+  voskCloseMic();
+  hideLoading();
+  updateEngineNote();
   $('summary').hidden = true;
   stopTimer(); stopListening();
   state = 'idle';
@@ -694,12 +1001,6 @@ $('sumSettings').addEventListener('click', showSetup);
 
 $('start').addEventListener('click', () => {
   readSettingsFromForm();
-  if (!IS_IOS) {
-    try {
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-    } catch (e) {}
-  }
   startRound();            // starts listening right inside the tap, as phones require
 });
 
@@ -707,7 +1008,8 @@ $('start').addEventListener('click', () => {
 (function init() {
   applySettingsToForm();
   const note = $('supportNote');
-  if (!SR) {
+  if (settings.engine === 'vosk' && VOSK_OK && voskCached()) loadVosk().catch(() => {});  // warm up early
+  if (!SR && !VOSK_OK) {
     note.textContent = 'This browser can’t listen to speech. Use Chrome, Edge or Safari for the microphone — you can still type answers here.';
     note.classList.add('warn');
   } else if (location.protocol === 'file:') {
